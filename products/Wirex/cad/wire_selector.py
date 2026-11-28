@@ -538,12 +538,12 @@ def make_top_plate():
 
 
 def make_spindle_bushing():
-    """Precision 3D Printable Spindle Bushing / Bearing Adapter (10mm OD x 4.1mm ID x 4.8mm H).
-       Fits directly into the Base Chassis pivot pocket, allowing the Spindle Carriage lower pivot pin
-       to rotate smoothly with zero play even without a metal 624ZZ ball bearing.
+    """Precision 3D Printable Spindle Bushing / Bearing Adapter (9.8mm OD x 4.4mm ID x 4.8mm H).
+       Fits into the Base Chassis 10.0mm pivot pocket with 0.4mm diametral running clearance
+       around the 3.9mm-4.0mm Spindle Carriage lower pivot pin for smooth, bind-free rotation.
     """
-    outer = cylinder(4.0, 4.95, center=False, fn=64)  # 9.9mm OD for snug press-fit into 10.0mm pocket
-    bore = cylinder(10.0, 2.05, center=True, fn=64)   # 4.1mm ID for low-friction rotation around 3.9mm pivot pin
+    outer = cylinder(4.0, 4.90, center=False, fn=64)  # 9.8mm OD for clean fit into 10.0mm pocket
+    bore = cylinder(10.0, 2.20, center=True, fn=64)   # 4.4mm ID for 0.4-0.5mm free-running clearance
     flange = cylinder(0.8, 6.0, center=False, fn=64).translate([0, 0, 4.0])  # 12mm OD top retaining flange
     return (outer + flange) - bore
 
@@ -573,69 +573,78 @@ def make_spindle_carriage():
     rack_z = center_z + MG996_TOTAL_H + 4.0 + 1.0  # ~54.0 mm
     s_cy = PINION_PITCH_R  # 21.25 mm
 
-    # 1. Central Pivot Hub around (0, 0) with Solid Lower Pivot Spindle Pin
+    # 1. Central Pivot Hub around (0, 0):
+    #    - Bottom (Z=6.0..12.5mm): 6.5mm thick collar with Cross (+) MG90S Horn Pocket + 5.5mm deep M2 tap holes
+    #    - Top (Z=62.0..66.8mm): Solid Ø3.9mm Upper Pivot Pin + Spacer Collar facing UP
     pivot_hub = cylinder(h, 8.0, center=False, fn=64).translate([0, 0, center_z])
-    # Top turret collar (R=13.5mm, Z=58.7..62.2mm -> 3.5mm solid thickness above guide channel & pinion)
-    # with 2.0mm deep cross (+) horn pocket (Z=60.2..62.5mm) leaving a solid 1.5mm floor underneath all 4 arms!
-    top_collar = cylinder(3.5, 13.5, center=False, fn=64).translate([0, 0, 58.7])
-    # Lower Spindle Pivot Pin & Spacer Collar to seat into Base Chassis bearing/bushing (Z=1.2..6.0mm):
-    spacer_collar = cylinder(0.2, 3.25, center=False, fn=48).translate([0, 0, center_z - 0.2])
-    pivot_pin = cylinder(4.6, 1.95, center=False, fn=48).translate([0, 0, center_z - 4.8])
-    # Stop pivot_bore at center_z (6.0mm) so the solid Ø3.9mm bottom pivot_pin is preserved!
-    pivot_bore = cylinder(h + 2.0, PIVOT_SHAFT_D / 2.0, center=False, fn=48).translate([0, 0, center_z])
+    bot_collar = cylinder(6.5, 13.5, center=False, fn=64).translate([0, 0, center_z])
+    spacer_collar = cylinder(0.2, 3.25, center=False, fn=48).translate([0, 0, center_z + h])
+    pivot_pin = cylinder(4.6, 1.95, center=False, fn=48).translate([0, 0, center_z + h + 0.2])
+    # Stop pivot_bore below top_pin (Z=12.5..60.0mm) so both bottom horn backing & top pin stay solid
+    pivot_bore = cylinder(h - 8.5, PIVOT_SHAFT_D / 2.0, center=False, fn=48).translate([0, 0, center_z + 6.5])
 
-    # Top MG90S Cross (+) Servo Horn Pocket (2.0mm deep, solid 1.5mm floor below) + 4x M2 Screw Pilot Holes (stop inside collar):
-    horn_pocket_x = box(24.0, 8.0, 2.5, center=True).translate([0, 0, 61.45])
-    horn_pocket_y = box(8.0, 24.0, 2.5, center=True).translate([0, 0, 61.45])
+    # Bottom MG90S Cross (+) Servo Horn Pocket (2.25mm deep from Z=6.0mm, 4.25mm solid backing) + 4x M2 Tap Holes
+    horn_pocket_x = box(24.0, 8.0, 2.5, center=True).translate([0, 0, center_z + 1.0])
+    horn_pocket_y = box(8.0, 24.0, 2.5, center=True).translate([0, 0, center_z + 1.0])
     horn_pocket = horn_pocket_x + horn_pocket_y
     sg90_screws = None
     for xp, yp in [(-7.5, 0.0), (7.5, 0.0), (0.0, -7.5), (0.0, 7.5)]:
-        sh = cylinder(3.2, 0.95, center=False, fn=32).translate([xp, yp, 59.2])
+        sh = cylinder(5.8, 0.9, center=False, fn=32).translate([xp, yp, center_z - 0.3])
         sg90_screws = sh if sg90_screws is None else sg90_screws + sh
 
-    pivot = ((pivot_hub + top_collar) - pivot_bore - horn_pocket - sg90_screws) + spacer_collar + pivot_pin
+    pivot = ((pivot_hub + bot_collar) - pivot_bore) + spacer_collar + pivot_pin
 
-    # 2. 100% CONTINUOUS SOLID BASE SHELF SUPPORTING SERVO (recessed 5mm pocket for 39.8mm MG996R)
-    servo_bed = box(56.0, 36.0, 5.0, center=False).translate([-38.0, 0, center_z])
-    servo_recess = box(42.0, 21.0, 4.0, center=False).translate([-31.35, s_cy - 10.5, center_z + 2.0])
+    # 2. Continuous Solid Base Shelf (flush with stanchions: -42..+20mm) & 44.0mm-Gap Stanchions
+    servo_bed = box(62.0, 36.0, 5.0, center=False).translate([-42.0, 0, center_z])
+    servo_recess = box(44.0, 23.0, 4.0, center=False).translate([-32.0, s_cy - 11.5, center_z + 3.0])
 
-    # 3. Servo Mounting Bumps / Stanchions (31mm tall -> ears at Z=37mm so MG996 screws tighten flush)
-    front_stanchion = box(8.0, 26.0, 31.0, center=False).translate([10.0, s_cy - 13.0, center_z])
-    rear_stanchion = box(8.0, 26.0, 31.0, center=False).translate([-38.0, s_cy - 13.0, center_z])
+    front_stanchion = box(8.0, 28.0, 31.0, center=False).translate([12.0, s_cy - 14.0, center_z])
+    rear_stanchion = box(10.0, 28.0, 31.0, center=False).translate([-42.0, s_cy - 14.0, center_z])
 
-    # 4. 100% SOLID CONTINUOUS RACK SUPPORT BEDROCK (Zero hollow windows or thin struts! Full bedrock!):
+    # Structural gusset ribs joining rack_support_block/servo_bed directly into both stanchions
+    gusset_front = box(8.0, 12.0, 18.0, center=False).translate([12.0, 0.0, center_z])
+    gusset_rear = box(10.0, 12.0, 18.0, center=False).translate([-42.0, 0.0, center_z])
+
+    # 3. Solid Continuous Rack Support Bedrock (Z=6.0..62.0mm)
     rack_support_block = box(80.0, 16.0, h, center=False).translate([-45.0, -16.0, center_z])
-
-    # Central cylindrical reinforcing gusset solidly joining pivot cylinder to base plate and rack block
     gusset_center = cylinder(12.0, 11.0, center=False, fn=64).translate([0, 0, center_z])
 
-    carriage_solid = pivot + servo_bed + front_stanchion + rear_stanchion + rack_support_block + gusset_center
+    carriage_solid = (pivot + servo_bed + front_stanchion + rear_stanchion +
+                      gusset_front + gusset_rear + rack_support_block + gusset_center)
 
-    # 5. Guide Channel Cutter (Z=49.1..58.7mm -> 9.6mm clearance for 9.0mm rack, below 58.7mm top_collar):
+    # 4. Guide Channel Cutter (Z=49.1..58.7mm -> 9.6mm clearance for 9.0mm rack, below 58.7mm top_collar)
     guide_channel_cut = box(100.0, 16.0, 9.6, center=False).translate([-55.0, -8.0, rack_z - 4.9])
 
-    # 6. Pinion gear rotation clearance (Z=49..58.2mm, below top_collar at Z=58.7..62.2mm)
+    # 5. Pinion gear rotation clearance (Z=49..58.2mm, below top_collar at Z=58.7..62.2mm)
     pinion_clearance = cylinder(9.2, 22.8, center=False, fn=64).translate([0, s_cy, rack_z - 5.0])
 
-    # 7. Actuator Cover clamping screw pilot holes (2x M3 pilot: 2.8mm dia x 14mm deep)
+    # 6. Actuator Cover clamping screw pilot holes
     cov_hole1 = cylinder(14.0, 1.4, center=False, fn=32).translate([-24.0, -11.0, rack_z - 4.0])
     cov_hole2 = cylinder(14.0, 1.4, center=False, fn=32).translate([18.0, -11.0, rack_z - 4.0])
 
-    # 8. 4x M3/M4 pilot tap holes for MG996R flange ears (aligned to 31mm stanchions)
+    # 7. 4x M3/M4 pilot tap holes for MG996R flange ears (X=+15.5, -35.5)
     s_holes = None
-    for xp in [14.0, -34.0]:
+    for xp in [15.5, -35.5]:
         for yo in [-5.0, 5.0]:
             h_ = cylinder(18.0, 1.6, center=False, fn=32).translate([xp, s_cy + yo, center_z + 17.0])
             s_holes = h_ if s_holes is None else s_holes + h_
 
-    # 9. Wire routing on rear stanchion ONLY:
-    #    - Bottom through-exit (5.0mm W x 12mm H, Z=6..18mm)
-    #    - Inner-face vertical groove all the way to the top (5.0mm W x 4.5mm deep, Z=6..38mm)
-    #      while keeping the outer 3.5mm wall of rear_stanchion 100% solid!
-    wire_exit_bottom = box(12.0, 5.0, 12.0, center=False).translate([-40.0, s_cy - 2.5, center_z])
-    wire_groove_top = box(6.5, 5.0, 32.0, center=False).translate([-34.5, s_cy - 2.5, center_z])
+    # 8. Generous 6.0mm x 6.0mm Wire Groove on rear stanchion (Z=6..37mm) + 6x12mm bottom exit
+    wire_exit_bottom = box(14.0, 6.0, 12.0, center=False).translate([-44.0, s_cy - 3.0, center_z])
+    wire_groove_top = box(7.0, 6.0, 32.0, center=False).translate([-38.0, s_cy - 3.0, center_z])
 
-    carriage = carriage_solid - servo_recess - guide_channel_cut - pinion_clearance - cov_hole1 - cov_hole2 - s_holes - wire_exit_bottom - wire_groove_top
+    # 9. Three structural rectangular lightening windows below the rack channel (clear of both stanchions)
+    win_rear_outer = box(5.0, 17.0, 20.0, center=False).translate([-41.0, -17.0, 16.0])
+    win_rear = box(18.0, 17.0, 30.0, center=False).translate([-30.0, -17.0, 12.0])
+    win_front = box(8.0, 17.0, 30.0, center=False).translate([21.0, -17.0, 12.0])
+
+    # 10. Two 14x14mm square lightening holes in servo_bed floor (keeps 6-7mm perimeter & center rib for strength)
+    bed_hole1 = box(14.0, 14.0, 10.0, center=False).translate([-27.0, 15.0, center_z - 1.0])
+    bed_hole2 = box(14.0, 14.0, 10.0, center=False).translate([-7.0, 15.0, center_z - 1.0])
+
+    carriage = (carriage_solid - servo_recess - guide_channel_cut - pinion_clearance -
+                cov_hole1 - cov_hole2 - s_holes - wire_exit_bottom - wire_groove_top -
+                horn_pocket - sg90_screws - win_rear_outer - win_rear - win_front - bed_hole1 - bed_hole2)
     return carriage
 
 
@@ -652,9 +661,9 @@ def make_pinion_gear():
     MODULE = 1.25
     TEETH = 34
     PITCH_R = MODULE * TEETH / 2.0  # 21.25 mm
-    ADDENDUM = MODULE               # 1.25 mm
+    ADDENDUM = 0.25                 # Trimmed -1.0mm radial (-2.0mm outer dia -> 43.0mm) for smooth clearance
     DEDENDUM = 1.25 * MODULE        # 1.5625 mm
-    TIP_R = PITCH_R + ADDENDUM       # 22.5 mm
+    TIP_R = PITCH_R + ADDENDUM       # 21.5 mm (43.0 mm OD)
     ROOT_R = PITCH_R - DEDENDUM      # 19.6875 mm
     ANG_PER_TOOTH = 2.0 * math.pi / TEETH
     HALF_TOOTH_ANG = ANG_PER_TOOTH / 4.0
@@ -683,8 +692,17 @@ def make_pinion_gear():
 
     cs_gear = CrossSection([pts]).offset(-0.15, JoinType.Round, circular_segments=24).offset(0.15, JoinType.Round, circular_segments=24)
     gear = Manifold.extrude(cs_gear, PINION_HEIGHT).translate([0, 0, -PINION_HEIGHT / 2.0])
-    bore = cylinder(PINION_HEIGHT + 4.0, 1.6, center=True, fn=32)
-    horn_pocket = cylinder(3.0, 10.5, center=True, fn=48).translate([0, 0, -PINION_HEIGHT / 2.0 + 1.5])
+
+    # Reinforced central hub: 2.5mm downward collar (Z=-6.5..-4.0) + 0.6mm top shoulder (Z=+4.0..+4.6)
+    # + 2.9mm center boss (Ø10mm, Z=+4.6..+7.5) -> 14.0mm hub supports an 8.0mm deep horn recess with 6.0mm solid web!
+    bot_hub = cylinder(2.5, 13.0, center=False, fn=64).translate([0, 0, -PINION_HEIGHT / 2.0 - 2.5])
+    top_hub = cylinder(0.6, 13.0, center=False, fn=64).translate([0, 0, PINION_HEIGHT / 2.0])
+    center_boss = cylinder(2.9, 5.0, center=False, fn=48).translate([0, 0, PINION_HEIGHT / 2.0 + 0.6])
+    gear_solid = gear + bot_hub + top_hub + center_boss
+
+    bore = cylinder(PINION_HEIGHT + 12.0, 1.6, center=True, fn=32)
+    # 8.0mm deep servo horn recess from bottom (Z=-6.5..+1.5mm, leaving 3.1mm shoulder / 6.0mm center web above!)
+    horn_pocket = cylinder(8.2, 10.6, center=False, fn=48).translate([0, 0, -PINION_HEIGHT / 2.0 - 2.7])
 
     # 4x M3 screw mounting clearance holes for the MG996 round metal servo plate (PCD = 14mm -> R = 7.0mm)
     horn_screws = None
@@ -692,7 +710,7 @@ def make_pinion_gear():
         ang = i * (math.pi / 2.0)
         sx = 7.0 * math.cos(ang)
         sy = 7.0 * math.sin(ang)
-        sh = cylinder(PINION_HEIGHT + 4.0, 1.65, center=True, fn=32).translate([sx, sy, 0])
+        sh = cylinder(PINION_HEIGHT + 10.0, 1.65, center=True, fn=32).translate([sx, sy, 0])
         horn_screws = sh if horn_screws is None else horn_screws + sh
 
     # 4 circular lightening holes through gear web (R = 15.2mm at 45°, 135°, 225°, 315°)
@@ -704,7 +722,7 @@ def make_pinion_gear():
         lh = cylinder(PINION_HEIGHT + 4.0, 2.6, center=True, fn=32).translate([hx, hy, 0])
         lightening_holes = lh if lightening_holes is None else lightening_holes + lh
 
-    return gear - bore - horn_pocket - horn_screws - lightening_holes
+    return gear_solid - bore - horn_pocket - horn_screws - lightening_holes
 
 
 def make_pusher_rack():
