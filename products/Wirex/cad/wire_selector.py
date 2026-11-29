@@ -67,12 +67,12 @@ WALL_THICKNESS = 7.5
 # Support links in the housing space (fused solidly into 7.5mm walls):
 LINK_RADIUS = 59.0
 LINK_OD = 11.0
-LINK_ID = 2.8                   # M3 pilot tap bore
+LINK_ID = 2.3                   # M3 self-tapping screw pilot bore
 LINK_ANGLES = [150.0, 341.0]
 
 # Heavy-Duty External Base Mounting Feet:
 MOUNT_TAB_RADIUS = 84.0         # Center radius of mounting screw holes (+10mm with outer rim)
-MOUNT_TAB_HOLE_D = 4.5          # 4.5mm clearance for M4 bolt/screw
+MOUNT_TAB_HOLE_D = 2.5          # 2.5mm self-tapping screw pilot bore
 MOUNT_TAB_CBORE_D = 8.5         # 8.5mm counterbore recess for DIN 912 M4 cap screw head
 MOUNT_TAB_CBORE_DEPTH = 2.8     # 2.8mm counterbore depth
 MOUNT_TAB_WIDTH = 18.0          # Flange ear width
@@ -594,12 +594,12 @@ def make_spindle_carriage():
 
     pivot = ((pivot_hub + bot_collar) - pivot_bore) + spacer_collar + pivot_pin
 
-    # 2. Continuous Solid Base Shelf (flush with stanchions: -42..+20mm) & 44.0mm-Gap Stanchions
+    # 2. Continuous Solid Base Shelf (flush with stanchions: -42..+20mm) & 44.0mm-Gap Stanchions (29mm tall -> 2mm deeper servo drop)
     servo_bed = box(62.0, 36.0, 5.0, center=False).translate([-42.0, 0, center_z])
-    servo_recess = box(44.0, 23.0, 4.0, center=False).translate([-32.0, s_cy - 11.5, center_z + 3.0])
+    servo_recess = box(44.0, 23.0, 6.0, center=False).translate([-32.0, s_cy - 11.5, center_z + 1.0])
 
-    front_stanchion = box(8.0, 28.0, 31.0, center=False).translate([12.0, s_cy - 14.0, center_z])
-    rear_stanchion = box(10.0, 28.0, 31.0, center=False).translate([-42.0, s_cy - 14.0, center_z])
+    front_stanchion = box(8.0, 28.0, 29.0, center=False).translate([12.0, s_cy - 14.0, center_z])
+    rear_stanchion = box(10.0, 28.0, 29.0, center=False).translate([-42.0, s_cy - 14.0, center_z])
 
     # Structural gusset ribs joining rack_support_block/servo_bed directly into both stanchions
     gusset_front = box(8.0, 12.0, 18.0, center=False).translate([12.0, 0.0, center_z])
@@ -622,16 +622,16 @@ def make_spindle_carriage():
     cov_hole1 = cylinder(14.0, 1.4, center=False, fn=32).translate([-24.0, -11.0, rack_z - 4.0])
     cov_hole2 = cylinder(14.0, 1.4, center=False, fn=32).translate([18.0, -11.0, rack_z - 4.0])
 
-    # 7. 4x M3/M4 pilot tap holes for MG996R flange ears (X=+15.5, -35.5)
+    # 7. 4x M3 self-tapping pilot holes (Ø2.3mm) restored to original MG996R ear pitch (X=+14.0, -34.0)
     s_holes = None
-    for xp in [15.5, -35.5]:
+    for xp in [14.0, -34.0]:
         for yo in [-5.0, 5.0]:
-            h_ = cylinder(18.0, 1.6, center=False, fn=32).translate([xp, s_cy + yo, center_z + 17.0])
+            h_ = cylinder(18.0, 1.15, center=False, fn=32).translate([xp, s_cy + yo, center_z + 15.0])
             s_holes = h_ if s_holes is None else s_holes + h_
 
-    # 8. Generous 6.0mm x 6.0mm Wire Groove on rear stanchion (Z=6..37mm) + 6x12mm bottom exit
+    # 8. Generous 6.0mm x 6.0mm Wire Groove on rear stanchion (Z=6..35mm) + 6x12mm bottom exit
     wire_exit_bottom = box(14.0, 6.0, 12.0, center=False).translate([-44.0, s_cy - 3.0, center_z])
-    wire_groove_top = box(7.0, 6.0, 32.0, center=False).translate([-38.0, s_cy - 3.0, center_z])
+    wire_groove_top = box(7.0, 6.0, 30.0, center=False).translate([-38.0, s_cy - 3.0, center_z])
 
     # 9. Three structural rectangular lightening windows below the rack channel (clear of both stanchions)
     win_rear_outer = box(5.0, 17.0, 20.0, center=False).translate([-41.0, -17.0, 16.0])

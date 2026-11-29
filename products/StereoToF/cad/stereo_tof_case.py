@@ -94,11 +94,12 @@ TOF_POCKET_DEPTH = 5.20                       # Pocket depth for VL53L5CX PCB + 
 TOF_FRONT_Z = 34.00                           # Raised center ToF bezel face (+9mm forward)
 TOF_BRIDGE_BOT_Z = 26.00                      # Gives 20.8mm total depth behind ToF PCB for pins + DuPont!
 
-# External Side Mounting Tabs (M3)
-SIDE_TAB_OFFSET_X = OUTER_W / 2.0 + 5.5       # ±42.0 mm
-SIDE_TAB_W = 11.0
-SIDE_TAB_H = 14.0
-SIDE_TAB_T = 4.50
+# Bottom-Edge 6-DOF Hand Mounting Plate (15 x 30 mm, on -Y wire-exit side of bottom_case)
+MOUNT_PLATE_W = 30.00           # 30 mm along X
+MOUNT_PLATE_D = 15.00           # Extends 15 mm out from -Y side of bottom_case
+MOUNT_PLATE_T = 5.00            # 5 mm thick, flush at Z = 0
+MOUNT_HOLE_PITCH_X = 21.00      # 21.0 mm between the 2x M3 screws (±10.5 mm in X)
+MOUNT_HOLE_OFFSET_Y = 7.50      # Center of 15 mm plate depth (7.5 mm from -Y wall)
 
 
 # -----------------------------------------------------------------------------
@@ -190,13 +191,22 @@ def build_bottom_case() -> Manifold:
             bore = cyl_at(sx, sy, 1.0, PCB_Z_BOT + 0.2, M3_TAP_DIA)
             body = (body + boss) - bore
 
-    # 2x Side M3 mounting tabs (flush at Z = 0)
-    for sign in (-1.0, 1.0):
-        tx = sign * SIDE_TAB_OFFSET_X
-        tab = rounded_box(SIDE_TAB_W + 6.0, SIDE_TAB_H, 0.0, SIDE_TAB_T, 4.0).translate([tx - sign * 3.0, 0.0, 0.0])
-        hole = cyl_at(tx, 0.0, -0.2, SIDE_TAB_T + 0.2, M3_CLEAR_DIA)
-        cbore = cyl_at(tx, 0.0, SIDE_TAB_T - 2.2, SIDE_TAB_T + 0.2, M3_CBORE_DIA)
-        body = (body + tab) - hole - cbore
+    # Bottom-edge (-Y) 15x30mm mounting plate (flush at Z = 0, below the wire exit)
+    # Overlaps 3mm into the -Y wall for a solid manifold fusion
+    plate_cy = -OUTER_H / 2.0 - MOUNT_PLATE_D / 2.0 + 1.5
+    plate = rounded_box(MOUNT_PLATE_W, MOUNT_PLATE_D + 3.0, 0.0, MOUNT_PLATE_T, 3.0).translate([0.0, plate_cy, 0.0])
+    body = body + plate
+
+    # 2x M3 mounting holes spaced 21.0 mm apart (X = ±10.5 mm), centered at Y = -26.0 mm
+    hy_plate = -OUTER_H / 2.0 - MOUNT_HOLE_OFFSET_Y
+    for sx in (-MOUNT_HOLE_PITCH_X / 2.0, MOUNT_HOLE_PITCH_X / 2.0):
+        hole = cyl_at(sx, hy_plate, -0.2, MOUNT_PLATE_T + 0.2, M3_CLEAR_DIA)
+        cbore = cyl_at(sx, hy_plate, MOUNT_PLATE_T - 2.4, MOUNT_PLATE_T + 0.2, M3_CBORE_DIA)
+        body = body - hole - cbore
+
+    # Wire pass-through hole in the 15x30mm plate to route USB-C & I2C wires to the back side (-Z)
+    wire_pass = box_at(0.0, -OUTER_H / 2.0 - 4.0, 12.0, 7.5, -0.2, MOUNT_PLATE_T + 0.2)
+    body = body - wire_pass
 
     # USB Type-C bottom-center cable exit slot (Y = -OUTER_H/2)
     usbc_slot = box_at(0.0, -OUTER_H / 2.0, 14.0, WALL_T + 4.0, BOTTOM_FLOOR_T, SPLIT_Z + LIP_H + 0.2)
@@ -204,6 +214,7 @@ def build_bottom_case() -> Manifold:
     i2c_slot = box_at(-12.5, -OUTER_H / 2.0, 8.0, WALL_T + 4.0, BOTTOM_FLOOR_T + 1.0, SPLIT_Z + LIP_H + 0.2)
 
     body = body - usbc_slot - i2c_slot
+
     return body
 
 

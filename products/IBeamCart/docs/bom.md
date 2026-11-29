@@ -23,9 +23,10 @@
 ## Fasteners & Hardware (100% M3 Screws!)
 1. **8× M3 × 25 mm** Socket Head Cap Screws + **8× M3 Locknuts** — F624ZZ bearing axles (with `bearing_m3_sleeve_pla.stl`).
 2. **8× M3 × 16 mm** Socket Head Cap Screws — Bolting `left_carriage_pla` & `right_carriage_pla` to `center_payload_bridge_pla`.
-3. **4× M3 × 16 mm** Socket Head Cap Screws + **4× M3 Washers** — Mounting `dual_motor_housing_pla` to `right_carriage_pla` preload slots.
-4. **8× M3 × 10 mm** Socket Head Cap Screws — Mounting 2× NEMA 17 motors to `dual_motor_housing_pla`.
-5. **4× M3 × 10 mm** Socket Head Cap Screws — Attaching `housing_cover_pla`.
-6. **2× M3 × 6 mm** Set Screws (or M3 × 6 mm Socket Head) — Locking `drive_wheel_hub_pla` onto `5 mm` motor D-shafts.
-7. **Payload Mount**: `6.4 mm` clevis hole on `center_payload_bridge_pla` fits a small **carabiner/shackle**, **wire/rope**, or an **M3/M6 bolt**.
+3. **4× M3 × 16 mm** Socket Head Cap Screws + **4× M3 Washers + 4× M3 Locknuts** — Guide pins in `right_carriage_pla` `±3 mm` float slots (leave slightly loose so `dual_motor_housing_pla` floats on the springs).
+4. **2× M3 × 25 mm (or M3 × 30 mm) Steel Screws** + **2× M3 Steel Hex Nuts** + **2× M3 Washers** + **2× Heavy-Duty Die Springs (`10 × 25 mm` or `12 × 25 mm`, Red/Medium-Heavy or Green/Heavy)** — Adjustable upward spring preload under `dual_motor_housing_pla` (rated for `10 kg+` compression; steel M3 nuts sit in the hex traps on `right_carriage_pla`).
+5. **8× M3 × 10 mm** Socket Head Cap Screws — Mounting 2× NEMA 17 motors to `dual_motor_housing_pla`.
+6. **4× M3 × 10 mm** Socket Head Cap Screws — Attaching `housing_cover_pla`.
+7. **2× M3 × 6 mm** Set Screws (or M3 × 6 mm Socket Head) — Locking `drive_wheel_hub_pla` onto `5 mm` motor D-shafts.
+8. **Payload & Counterweight Mounts**: `6.4 mm` center clevis on `center_payload_bridge_pla` + `3.4 mm` (`M3`) counterweight lugs on both `left_carriage_pla` (`-Y`) and `right_carriage_pla` (`+Y`).
 

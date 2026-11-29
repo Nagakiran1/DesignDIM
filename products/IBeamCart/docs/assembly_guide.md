@@ -25,7 +25,12 @@
 1. Hold `left_carriage_pla.stl` and `right_carriage_pla.stl` around the I-beam's lower flange so the 4 top bearings rest on top of the flange.
 2. Bolt `center_payload_bridge_pla.stl` underneath both carriages using **8× M3 × 16 mm** screws.
 3. Slide the 4 bottom F624ZZ bearings upward in their slots until they lightly contact the underside of the I-beam flange with zero wobble, then tighten their `M3` locknuts.
-4. Bolt `dual_motor_housing_pla.stl` onto the `+Y` face of `right_carriage_pla.stl` using **4× M3 × 16 mm** screws + washers in the vertical preload slots. Press the housing upward so both **TPU gripper tyres** make firm, even contact with the underside of the I-beam flange, then tighten all 4 bolts.
+4. **Install Floating Motor Housing & Adjustable Springs:**
+   * Bolt `dual_motor_housing_pla.stl` onto the `+Y` face of `right_carriage_pla.stl` using **4× M3 × 16 mm** screws + washers + **locknuts** in the `±3 mm` vertical float slots. **Do not over-tighten** — leave the locknuts just snug enough that the housing can slide `±3 mm` vertically on the slots.
+   * Drop **2× M3 steel hex nuts** into the hex nut traps on top of the `8 mm` spring-preload shelf of `right_carriage_pla.stl` (`X = ±32 mm`).
+   * Thread **2× M3 × 25/30 mm** steel screws upward from underneath through the captive `M3` nuts. Place a large `M3` washer (or `M3` + `M5` washer stack) and a **`10 × 25 mm` or `12 × 25 mm` Red/Green die spring** on each screw so the top of each spring seats into the `12.8 mm` circular pockets under `dual_motor_housing_pla.stl`.
+   * **Tune tension for your load:** Tighten both bottom `M3` screws to compress the springs until the TPU wheels grip firmly without slipping, while still leaving `~2 mm` of spring travel to absorb beam bumps.
+   * *(Optional)* Attach a counterweight to the `M3` lug on `left_carriage_pla.stl` (`-Y`) or under the spring shelf (`+Y`) to balance an off-center payload.
 
 ## 6. Electrical Sync Check
 * Connect both `17HS4401S` steppers to synchronized drivers (or parallel/mirrored stepper outputs) and verify both wheels rotate in the **same direction** before running under load.
