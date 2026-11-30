@@ -4,10 +4,9 @@
 * **Verify I-Beam Dimensions**: Default CAD parameters target a **`55 mm` wide × `6 mm` thick** lower I-beam flange. If your beam differs, update `IBEAM_FLANGE_W`, `IBEAM_FLANGE_T`, and `IBEAM_WEB_T` in `cad/ibeam_cart.py` and re-run `python3 products/IBeamCart/cad/ibeam_cart.py`.
 * **Test-Fit Bearings**: Ensure `M4 × 25 mm` bolts slide smoothly through the `4 mm` inner race of all **8× F624ZZ** bearings.
 
-## 2. Assemble the 2-Piece TPU Drive Wheels (2×)
-1. Press each `tpu_gripper_tyre_tpu.stl` (**TPU**) over `drive_wheel_hub_pla.stl` (**PLA+/PETG**), aligning the 12 internal splines. *(Optional: add a drop of cyanoacrylate glue on the splines for heavy loads.)*
-2. Thread an `M3 × 6 mm` set screw into the radial hub hole.
-3. Slide each wheel onto a `17HS4401S` `5 mm` D-shaft (`~12 mm` from the motor faceplate) and tighten the `M3` set screw firmly against the D-flat.
+## 2. Assemble the GT2 Pulley + TPU Gripper Wheels (2×)
+1. Stretch each `tpu_gt2_pulley_sleeve_tpu.stl` (**TPU**) over the flange of your aluminum GT2 pulley so it snaps into the toothed groove. *(Optional: add 2 drops of cyanoacrylate glue in the groove for `10 kg` loads.)*
+2. Slide each pulley onto a `17HS4401S` `5 mm` D-shaft (`~12–16 mm` from the motor faceplate so the TPU ring aligns under the I-beam flange) and tighten the pulley's grub screws onto the `5 mm` D-flat.
 
 ## 3. Mount Motors into Single-Side Housing
 1. Insert both **NEMA 17 (`17HS4401S`)** motors into `dual_motor_housing_pla.stl` with their `5 mm` shafts + TPU wheels pointing through the `22.4 mm` pilot bores.

@@ -21,3 +21,22 @@ venv/
 *.swo
 *.log
 
+# Node / Vite / Frontend
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+
+# Arduino / Firmware build artifacts
+build/
+*.bin
+*.elf
+*.map
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+

@@ -382,49 +382,6 @@ def build_housing_cover() -> Manifold:
 # -----------------------------------------------------------------------------
 # 2-PIECE TPU DRIVE WHEEL (RIGID HUB + TPU GRIPPER TYRE)
 # -----------------------------------------------------------------------------
-def build_drive_wheel_hub() -> Manifold:
-    """Rigid PETG/PLA+ hub (5 mm D-shaft bore + M3 set screw + 12 splines)."""
-    hub = Manifold.cylinder(WHEEL_W, HUB_OD / 2.0, HUB_OD / 2.0, CIRC_SEGMENTS)
-    # 12 axial splines to lock TPU sleeve rotationally
-    splines = []
-    for i in range(12):
-        a = i * (2.0 * math.pi / 12.0)
-        sx = (HUB_OD / 2.0) * math.cos(a)
-        sy = (HUB_OD / 2.0) * math.sin(a)
-        splines.append(cyl_z(sx, sy, 0.0, WHEEL_W, 2.0, 16))
-    body = hub + Manifold.compose(splines)
-
-    # 5.2 mm shaft bore with D-flat
-    shaft_cyl = cyl_z(0.0, 0.0, -1.0, WHEEL_W + 1.0, SHAFT_DIA)
-    flat_blocker = box_at(SHAFT_DIA / 2.0 + SHAFT_FLAT_OFFSET - 0.1, 0.0, SHAFT_DIA, SHAFT_DIA, -1.0, WHEEL_W + 1.0)
-    d_bore = shaft_cyl - flat_blocker
-
-    # Radial M3 set-screw hole
-    set_screw = Manifold.cylinder(HUB_OD / 2.0 + 2.0, M3_TAP / 2.0, M3_TAP / 2.0, 24).rotate([0, 90, 0]).translate([0.0, 0.0, WHEEL_W / 2.0])
-
-    return body - (d_bore + set_screw)
-
-
-def build_tpu_gripper_tyre() -> Manifold:
-    """TPU 95A compliant spoked gripper sleeve (26 mm OD, 10 mm wide) that flexes over minor bumps."""
-    outer = Manifold.cylinder(WHEEL_W, WHEEL_OD / 2.0, WHEEL_OD / 2.0, CIRC_SEGMENTS)
-    inner = cyl_z(0.0, 0.0, -1.0, WHEEL_W + 1.0, HUB_OD - 0.2)
-
-    # Matching 12 internal spline pockets + 24 outer grip grooves + 12 compliant flexure holes
-    cuts = [inner]
-    for i in range(12):
-        a = i * (2.0 * math.pi / 12.0)
-        cuts.append(cyl_z((HUB_OD / 2.0) * math.cos(a), (HUB_OD / 2.0) * math.sin(a), -1.0, WHEEL_W + 1.0, 2.1, 16))
-        # Compliant radial cushion holes mid-wall so tread squishes 1-1.5 mm over bumps
-        r_mid = (HUB_OD / 2.0 + WHEEL_OD / 2.0) / 2.0 + 0.3
-        cuts.append(cyl_z(r_mid * math.cos(a + math.pi / 12.0), r_mid * math.sin(a + math.pi / 12.0), -1.0, WHEEL_W + 1.0, 2.2, 14))
-    for i in range(24):
-        a = i * (2.0 * math.pi / 24.0)
-        cuts.append(cyl_z((WHEEL_OD / 2.0) * math.cos(a), (WHEEL_OD / 2.0) * math.sin(a), -1.0, WHEEL_W + 1.0, 1.2, 12))
-
-    return outer - Manifold.compose(cuts)
-
-
 # -----------------------------------------------------------------------------
 # ASSEMBLY PREVIEW RENDERS (SHADED CAD VIEWS)
 # -----------------------------------------------------------------------------
@@ -492,13 +449,13 @@ def render_assembly_images(parts: dict):
         tm = parts[name]
         _shade_tris(ax, tm.vertices[tm.faces], rgb, alpha=alpha)
 
-    # Add 2× wheels in assembly positions (oriented along Y)
+    # Add 2× Aluminum GT2 Pulleys + TPU Gripper Sleeves in assembly positions (oriented along Y)
     for sx in (-1.0, 1.0):
         mx = sx * MOTOR_X
-        y_wheel_start = WHEEL_Y_CENTER - WHEEL_W / 2.0
-        hub_m = build_drive_wheel_hub().rotate([-90, 0, 0]).translate([mx, y_wheel_start, MOTOR_Z])
-        tyre_m = build_tpu_gripper_tyre().rotate([-90, 0, 0]).translate([mx, y_wheel_start, MOTOR_Z])
-        _shade_tris(ax, manifold_to_trimesh(hub_m).vertices[manifold_to_trimesh(hub_m).faces], np.array([0.85, 0.85, 0.88]), 0.95)
+        y_wheel_start = WHEEL_Y_CENTER - 3.75
+        pulley_m = cyl_y(mx, y_wheel_start - 1.5, y_wheel_start + 9.0, MOTOR_Z, 16.0, 24)
+        tyre_m = build_tpu_gt2_pulley_sleeve().rotate([-90, 0, 0]).translate([mx, y_wheel_start, MOTOR_Z])
+        _shade_tris(ax, manifold_to_trimesh(pulley_m).vertices[manifold_to_trimesh(pulley_m).faces], np.array([0.82, 0.85, 0.88]), 0.95)
         _shade_tris(ax, manifold_to_trimesh(tyre_m).vertices[manifold_to_trimesh(tyre_m).faces], np.array([0.06, 0.72, 0.51]), 0.95)
 
     # Reference I-beam (translucent steel), 8× F624ZZ (silver), 2× NEMA 17 (dark slate)
@@ -583,18 +540,19 @@ def render_assembly_images(parts: dict):
     plt.close()
     print(f"  [RENDER] Saved {sec_path}")
 
-    # 3. 2-Piece Drive Wheel Exploded View
+    # 3. Aluminum GT2 Pulley + TPU Sleeve Exploded View
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(111, projection="3d")
-    tm_hub = parts["drive_wheel_hub_pla.stl"]
-    tm_tyre = manifold_to_trimesh(build_tpu_gripper_tyre().translate([0.0, 0.0, 16.0]))
-    _shade_tris(ax, tm_hub.vertices[tm_hub.faces], np.array([0.23, 0.51, 0.96]), 0.95)
+    gt2_pulley = cyl_z(0.0, 0.0, 0.0, 6.0, 16.0, 32) + cyl_z(0.0, 0.0, 6.0, 13.5, 12.4, 32) + cyl_z(0.0, 0.0, 13.5, 15.0, 16.0, 32)
+    tm_pul = manifold_to_trimesh(gt2_pulley)
+    tm_tyre = manifold_to_trimesh(build_tpu_gt2_pulley_sleeve().translate([0.0, 0.0, 20.0]))
+    _shade_tris(ax, tm_pul.vertices[tm_pul.faces], np.array([0.80, 0.83, 0.87]), 0.95)
     _shade_tris(ax, tm_tyre.vertices[tm_tyre.faces], np.array([0.06, 0.72, 0.51]), 0.95)
     ax.set_xlim(-20, 20)
     ax.set_ylim(-20, 20)
-    ax.set_zlim(-2, 28)
-    ax.set_box_aspect([40, 40, 30])
-    ax.set_title("2-Piece Drive Wheel: Rigid Hub (PLA/PETG) + Gripper Tyre (TPU)", fontsize=10)
+    ax.set_zlim(-2, 30)
+    ax.set_box_aspect([40, 40, 32])
+    ax.set_title("Aluminum GT2 Pulley + Snap-On TPU Sleeve (tpu_gt2_pulley_sleeve_tpu.stl)", fontsize=10)
     ax.view_init(elev=28, azim=-40)
     plt.tight_layout()
     whl_path = os.path.join(IMG_DIR, "drive_wheel_exploded.png")
@@ -805,6 +763,44 @@ def render_assembly_images(parts: dict):
     plt.close()
     print(f"  [RENDER] Saved {bdiag_path}")
 
+    # 8. Bearings + Left/Right Carriages + Center Bridge ONLY (no motors/springs)
+    fig = plt.figure(figsize=(10.5, 7.5))
+    ax = fig.add_subplot(111, projection="3d")
+    _shade_tris(ax, parts["left_carriage_pla.stl"].vertices[parts["left_carriage_pla.stl"].faces], np.array([0.23, 0.51, 0.96]), 0.65)
+    _shade_tris(ax, parts["right_carriage_pla.stl"].vertices[parts["right_carriage_pla.stl"].faces], np.array([0.15, 0.39, 0.92]), 0.65)
+    _shade_tris(ax, parts["center_payload_bridge_pla.stl"].vertices[parts["center_payload_bridge_pla.stl"].faces], np.array([0.39, 0.45, 0.55]), 0.90)
+
+    # Translucent I-beam
+    tm_beam = manifold_to_trimesh(_reference_ibeam_manifold())
+    _shade_tris(ax, tm_beam.vertices[tm_beam.faces], np.array([0.55, 0.62, 0.70]), 0.18)
+
+    # All 8× F624ZZ bearings (silver) + 8× M3×25mm axle bolts (dark steel)
+    tm_brg = manifold_to_trimesh(_reference_bearings_manifold())
+    _shade_tris(ax, tm_brg.vertices[tm_brg.faces], np.array([0.85, 0.88, 0.92]), 0.98)
+    axle_bolts = []
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            for bz in (TOP_BEARING_Z, BOT_BEARING_Z):
+                y0, y1 = min(sy * 14.2, sy * 36.8), max(sy * 14.2, sy * 36.8)
+                axle_bolts.append(cyl_y(sx * BEARING_X, y0, y1, bz, 3.0, 16))
+    tm_ax = manifold_to_trimesh(Manifold.compose(axle_bolts))
+    _shade_tris(ax, tm_ax.vertices[tm_ax.faces], np.array([0.15, 0.18, 0.22]), 0.98)
+
+    ax.set_xlim(-85, 85)
+    ax.set_ylim(-48, 65)
+    ax.set_zlim(-75, 55)
+    ax.set_box_aspect([170, 113, 130])
+    ax.set_xlabel("X — Beam Length (mm)")
+    ax.set_ylabel("Y — Across Beam (mm)")
+    ax.set_zlabel("Z — Vertical (mm)")
+    ax.set_title("Bearings & Carriages Only: 8× F624ZZ + M3 Axles + Left/Right Carriages Joined by Center Bridge", fontsize=9.8)
+    ax.view_init(elev=20, azim=-42)
+    plt.tight_layout()
+    only_path = os.path.join(IMG_DIR, "carriages_and_bearings_only.png")
+    plt.savefig(only_path, dpi=200)
+    plt.close()
+    print(f"  [RENDER] Saved {only_path}")
+
 
 def build_tpu_gt2_pulley_sleeve() -> Manifold:
     """TPU 95A compliant tyre (26 mm OD, 7.5 mm wide, 12.4 mm ID) that snaps onto a standard 20T aluminum GT2 pulley."""
@@ -837,13 +833,11 @@ def main():
         "center_payload_bridge_pla.stl": validate_and_export(build_center_payload_bridge(), "center_payload_bridge_pla.stl"),
         "dual_motor_housing_pla.stl": validate_and_export(build_dual_motor_housing(), "dual_motor_housing_pla.stl"),
         "housing_cover_pla.stl": validate_and_export(build_housing_cover(), "housing_cover_pla.stl"),
-        "drive_wheel_hub_pla.stl": validate_and_export(build_drive_wheel_hub(), "drive_wheel_hub_pla.stl"),
-        "tpu_gripper_tyre_tpu.stl": validate_and_export(build_tpu_gripper_tyre(), "tpu_gripper_tyre_tpu.stl"),
         "tpu_gt2_pulley_sleeve_tpu.stl": validate_and_export(build_tpu_gt2_pulley_sleeve(), "tpu_gt2_pulley_sleeve_tpu.stl"),
         "bearing_m3_sleeve_pla.stl": validate_and_export(build_bearing_m3_sleeve(), "bearing_m3_sleeve_pla.stl"),
     }
     render_assembly_images(exported)
-    print("Done! All 9 STLs verified watertight & single-body.")
+    print("Done! All 7 STLs verified watertight & single-body.")
 
 
 if __name__ == "__main__":

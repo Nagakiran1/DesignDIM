@@ -503,36 +503,33 @@ def make_top_plate():
         csink = cylinder(2.5, 3.2, center=False, fn=32).translate([lx_, ly_, PLATE_THICKNESS - 2.5])
         plate = plate - hole - csink
 
-    # Servo 2 (MG90S) Low-Profile 5.0mm Screw-Holding Beams + Stepped Gear-Boss Dip:
-    # Standoffs rise 5.0mm above top plate (27.5mm hole pitch), while the 2.6mm dip accommodates
-    # the MG90S main gear boss (Ø12.4mm at (0,0)) + secondary gear dome (Ø6.4mm at X=-6.0mm).
-    s2_cx = -(SG90_L / 2.0 - SG90_SPLINE_OFFSET)  # -5.4 mm
-    ear_x_offset = MG90S_HOLE_PITCH / 2.0         # 13.75 mm
-    standoff_h = MG90S_FLANGE_H                   # 5.0 mm
-    post1 = box(6.5, SG90_W + 2.0, standoff_h, center=False).translate(
-        [s2_cx + ear_x_offset - 3.25, -(SG90_W + 2.0) / 2.0, PLATE_THICKNESS]
+    # Servo 2 (MG996R) Low-Profile 6.0mm Screw-Holding Beams + Support Deck (no enclosing box):
+    # Centered on spline (0,0) -> s2_cx = -(40.7/2 - 10.0) = -10.35mm; 48.0mm ear pitch (X=+14.0, -34.0, Y=+-5.0).
+    # Includes a 5.0mm support deck under the rear post (-39..-25mm) and 4.0mm gear-boss dip at (0,0).
+    s2_cx = -(MG996_L / 2.0 - MG996_SPLINE_OFFSET)  # -10.35 mm
+    standoff_h = 6.0
+    s2_deck = box(58.0, MG996_W + 6.0, PLATE_THICKNESS, center=False).translate(
+        [-39.0, -(MG996_W + 6.0) / 2.0, 0.0]
     )
-    post2 = box(6.5, SG90_W + 2.0, standoff_h, center=False).translate(
-        [s2_cx - ear_x_offset - 3.25, -(SG90_W + 2.0) / 2.0, PLATE_THICKNESS]
+    post1 = box(8.0, MG996_W + 6.0, standoff_h, center=False).translate(
+        [12.0, -(MG996_W + 6.0) / 2.0, PLATE_THICKNESS]
     )
-    s2_body_clear = box(SG90_L + 0.6, SG90_W + 0.6, standoff_h + 2.0, center=False).translate(
-        [s2_cx - (SG90_L + 0.6) / 2.0, -(SG90_W + 0.6) / 2.0, PLATE_THICKNESS]
+    post2 = box(10.0, MG996_W + 6.0, standoff_h, center=False).translate(
+        [-40.0, -(MG996_W + 6.0) / 2.0, PLATE_THICKNESS]
     )
-    spline_bore = cylinder(PLATE_THICKNESS + 4.0, 6.0, center=False, fn=48).translate([0, 0, -2.0])
-    # 4.0mm deep dip on top face for MG90S stepped spindle housing + secondary gear dome
-    gear_dip_main = cylinder(4.2, 6.2, center=False, fn=48).translate([0, 0, PLATE_THICKNESS - 4.0])
-    gear_dip_dome = cylinder(4.2, 3.2, center=False, fn=32).translate([-6.0, 0, PLATE_THICKNESS - 4.0])
-    gear_dip_bridge = box(6.0, 6.4, 4.2, center=False).translate([-6.0, -3.2, PLATE_THICKNESS - 4.0])
-    gear_dip = gear_dip_main + gear_dip_dome + gear_dip_bridge
+    s2_body_clear = box(44.0, MG996_W + 3.0, standoff_h + 2.0, center=False).translate(
+        [-32.0, -(MG996_W + 3.0) / 2.0, PLATE_THICKNESS]
+    )
+    spline_bore = cylinder(PLATE_THICKNESS + 4.0, 7.0, center=False, fn=48).translate([0, 0, -2.0])
+    gear_dip = cylinder(4.2, 7.5, center=False, fn=48).translate([0, 0, PLATE_THICKNESS - 4.0])
 
-    s2_ear1 = cylinder(standoff_h + 3.0, 0.9, center=False, fn=32).translate(
-        [s2_cx + ear_x_offset, 0, PLATE_THICKNESS - 2.0]
-    )
-    s2_ear2 = cylinder(standoff_h + 3.0, 0.9, center=False, fn=32).translate(
-        [s2_cx - ear_x_offset, 0, PLATE_THICKNESS - 2.0]
-    )
+    s2_holes = None
+    for xp in [14.0, -34.0]:
+        for yo in [-5.0, 5.0]:
+            sh = cylinder(standoff_h + 4.0, 1.15, center=False, fn=32).translate([xp, yo, PLATE_THICKNESS - 2.0])
+            s2_holes = sh if s2_holes is None else s2_holes + sh
 
-    plate = (plate + post1 + post2) - s2_body_clear - spline_bore - gear_dip - s2_ear1 - s2_ear2
+    plate = (plate + s2_deck + post1 + post2) - s2_body_clear - spline_bore - gear_dip - s2_holes
 
     return plate.translate([0, 0, DRUM_HEIGHT - PLATE_THICKNESS])
 

@@ -84,8 +84,9 @@ FRONT_WALL_T = 3.20             # Front bezel thickness around lenses
 M3_TAP_DIA = 2.70               # M3 direct-tap pilot bore in bottom standoffs
 M3_CLEAR_DIA = 3.40             # M3 clearance bore in top case
 M3_CBORE_DIA = 6.20             # M3 socket head counterbore (DIN 912)
-M3_CBORE_DEPTH = 3.20
-STANDOFF_OD = 7.00
+M3_CBORE_DEPTH = 5.00           # 5.0 mm deep from TOP_Z (screw seats at Z = 20.0 mm)
+STANDOFF_OD = 5.60              # Slim standoff matching Ø5.0 mm PCB pad (clears SMD parts)
+TOP_BOSS_OD = 8.20              # Upper boss around 5.0 mm deep counterbore seat
 
 LENS_CUTOUT_DIA = CAM_LENS_DIA + 0.80         # 14.80 mm (0.4 mm radial clearance)
 TOF_POCKET_W = TOF_PCB_W + 0.60               # 26.00 mm
@@ -235,13 +236,15 @@ def build_top_case() -> Manifold:
     groove = rounded_box(CAVITY_W + 2 * LIP_T + 0.50, CAVITY_H + 2 * LIP_T + 0.50, SPLIT_Z - 0.1, SPLIT_Z + LIP_H + 0.25, 3.8)
     body = body - groove
 
-    # 4x Corner M3 clamping towers (from AR0144 PCB top Z=8.0 up to TOP_Z)
+    # 4x Corner M3 screw bosses protruding 5.0 mm deep inside from cavity_top (Z=21.8 -> 16.8 mm)
     hx = CAM_HOLE_PITCH_X / 2.0
     hy = CAM_HOLE_PITCH_Y / 2.0
+    cbore_seat_z = TOP_Z - M3_CBORE_DEPTH
+    boss_bot_z = cavity_top - 5.00
     for sx in (-hx, hx):
         for sy in (-hy, hy):
-            tower = cyl_at(sx, sy, PCB_Z_TOP, TOP_Z, STANDOFF_OD)
-            body = body + tower
+            boss = cyl_at(sx, sy, boss_bot_z, cavity_top + 0.2, TOP_BOSS_OD)
+            body = body + boss
 
     # Central VL53L5CX ToF bridge block (raised forward to TOF_FRONT_Z = 34.0 mm)
     # Also cut a matching 26x26mm interior riser shaft from cavity_top (21.8mm) up to TOF_BRIDGE_BOT_Z (26.0mm)
@@ -254,10 +257,10 @@ def build_top_case() -> Manifold:
     riser_hollow = rounded_box(TOF_POCKET_W - 1.0, TOF_POCKET_H - 1.0, cavity_top - 0.6, TOF_BRIDGE_BOT_Z, 1.5)
     body = body - riser_hollow
 
-    # Cut 4x M3 clearance + counterbore holes AFTER adding towers
+    # Cut 4x M3 clearance + counterbore holes AFTER adding bosses
     for sx in (-hx, hx):
         for sy in (-hy, hy):
-            clear_hole = cyl_at(sx, sy, PCB_Z_TOP - 0.2, TOP_Z + 0.2, M3_CLEAR_DIA)
+            clear_hole = cyl_at(sx, sy, boss_bot_z - 0.2, TOP_Z + 0.2, M3_CLEAR_DIA)
             cbore = cyl_at(sx, sy, TOP_Z - M3_CBORE_DEPTH, TOP_Z + 0.2, M3_CBORE_DIA)
             body = body - clear_hole - cbore
 

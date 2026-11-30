@@ -14,11 +14,10 @@
 3. `stl/center_payload_bridge_pla.stl` (1×) — Under-beam structural bridge + M6 payload clevis.
 4. `stl/dual_motor_housing_pla.stl` (1×) — Single-side dual NEMA 17 enclosure.
 5. `stl/housing_cover_pla.stl` (1×) — Ventilated rear motor cover.
-6. `stl/drive_wheel_hub_pla.stl` (2×) — Rigid `5 mm` D-shaft hub with 12 outer splines.
-7. `stl/bearing_m3_sleeve_pla.stl` (8×) — `M3`-to-`4 mm` bushing sleeve for F624ZZ bearings.
+6. `stl/bearing_m3_sleeve_pla.stl` (8×) — `M3`-to-`4 mm` bushing sleeve for F624ZZ bearings.
 
 *Flexible gripper parts (`_tpu.stl`): **TPU 95A** (or 85A, `0.2 mm` layer height, `100%` infill or `4` perimeters).*
-8. `stl/tpu_gripper_tyre_tpu.stl` (2×) — `26 mm` OD ribbed high-friction tyre sleeve.
+7. `stl/tpu_gt2_pulley_sleeve_tpu.stl` (2×) — `26 mm` OD compliant TPU sleeve that snaps onto your `2×` aluminum GT2 timing pulleys.
 
 ## Fasteners & Hardware (100% M3 Screws!)
 1. **8× M3 × 25 mm** Socket Head Cap Screws + **8× M3 Locknuts** — F624ZZ bearing axles (with `bearing_m3_sleeve_pla.stl`).
