@@ -1,0 +1,15 @@
+# Tasmota Console Safety & Reliability Commands
+# Paste these into the Tasmota Web UI -> Console for each ESP relay board.
+
+# 1. Keep all relays OFF after a power outage (critical for pumps/motors)
+PowerOnState 0
+
+# 2. Prevent accidental factory reset if power flickers multiple times
+SetOption65 1
+
+# 3. Reconnect to Wi-Fi automatically if signal drops
+WifiConfig 4
+
+# 4. (Optional) Set your timezone offset (e.g., +5:30 for IST)
+Timezone +05:30
+

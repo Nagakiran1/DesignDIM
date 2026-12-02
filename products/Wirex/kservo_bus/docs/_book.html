@@ -1,0 +1,3040 @@
+<!doctype html><html><head><meta charset="utf-8"><title>KPOWER-style waterproof serial bus servo</title><style>
+@page { size: A4; margin: 15mm 14mm 17mm 14mm; @bottom-center { content: counter(page); font: 8.5pt 'Segoe UI', Arial; color: #777; } }
+* { box-sizing: border-box; }
+body { font: 9.6pt/1.42 'Segoe UI', Arial, sans-serif; color: #1c1c1c; }
+h1 { font-size: 19pt; color: #123a63; border-bottom: 2px solid #123a63; padding-bottom: 3pt; margin: 0 0 8pt; break-before: page; }
+h2 { font-size: 13.5pt; color: #123a63; margin: 15pt 0 4pt; break-after: avoid; }
+h3 { font-size: 11pt; margin: 11pt 0 3pt; break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+a { color: #1a4f8b; text-decoration: none; }
+code { font: 8.6pt Consolas, 'Courier New', monospace; background: #f0f2f4; padding: 0 2px; border-radius: 2px; }
+pre { background: #f6f8fa; border: 1px solid #d5d9de; border-radius: 3px; padding: 5pt 7pt; line-height: 1.22; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: inherit; }
+table { border-collapse: collapse; width: 100%; margin: 5pt 0 8pt; font-size: 8.6pt; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid #b9c0c8; padding: 2.5pt 4.5pt; vertical-align: top; }
+th { background: #e5ecf4; text-align: left; }
+img { max-width: 100%; max-height: 100mm; break-inside: avoid; }
+td img { max-width: 52mm; max-height: 40mm; }
+p > img:only-child { display: block; margin: 5pt auto 2pt; }
+blockquote { border-left: 3px solid #123a63; margin: 6pt 0; padding: 2pt 10pt; background: #f1f6fb; }
+hr { border: 0; border-top: 1px solid #ccc; }
+.cover { text-align: center; padding-top: 38mm; break-after: page; }
+.cover h1 { border: 0; font-size: 27pt; break-before: avoid; margin-bottom: 4pt; }
+.cover .sub { font-size: 12pt; color: #444; margin: 0 14mm 16mm; }
+.cover .meta { font-size: 9.5pt; color: #555; margin-top: 14mm; line-height: 1.6; }
+.cover img { max-height: 85mm; }
+.toc { break-after: page; }
+.toc h1 { break-before: avoid; }
+.toc ol { list-style: none; padding-left: 0; margin: 0; }
+.toc li.ch { margin-top: 5pt; font-weight: 600; font-size: 10.2pt; }
+.toc ul { list-style: none; margin: 1pt 0 0 12pt; padding: 0; }
+.toc ul li { font-weight: 400; font-size: 8.8pt; line-height: 1.35; }
+section.chapter:first-of-type h1 { break-before: avoid; }
+</style></head><body><div class="cover"><h1>KPOWER-style waterproof serial bus servo</h1><p class="sub">The missing manual: protocol, registers, IDs, multi-servo wiring, Python and Arduino code, diagnosis</p>
+<img src="images/fig-servo-overview.jpg" alt="">
+<p class="meta">Tested on a real unit, December 2026 · CH340 USB-TTL adapter · Python 3.12 · Arduino sketch compile-tested (UNO, Nano, Mega, Leonardo, ESP32)<br>
+✅ verified &nbsp; 🔶 inferred &nbsp; ❓ not tested &nbsp;·&nbsp; PDF built 2026-12-02 from the Markdown in the repository</p></div>
+<div class="toc"><h1>Contents</h1><ol><li class="ch"><a href="#ch00">Introduction</a><ul><li><a href="#ch00-30-second-summary">30-second summary</a></li><li><a href="#ch00-start-here">Start here</a></li><li><a href="#ch00-reading-the-status-marks">Reading the status marks</a></li><li><a href="#ch00-repository-layout">Repository layout</a></li><li><a href="#ch00-quick-commands">Quick commands</a></li><li><a href="#ch00-status-of-this-project">Status of this project</a></li></ul></li><li class="ch"><a href="#ch00">00 · Quick start (10 minutes)</a><ul><li><a href="#ch00-what-you-need">What you need</a></li><li><a href="#ch00-1-wire-it">1 · Wire it</a></li><li><a href="#ch00-2-install">2 · Install</a></li><li><a href="#ch00-3-talk-to-it">3 · Talk to it</a></li><li><a href="#ch00-4-arduino-instead-of-a-pc">4 · Arduino instead of a PC</a></li><li><a href="#ch00-5-it-does-not-answer">5 · It does not answer?</a></li><li><a href="#ch00-6-next">6 · Next</a></li></ul></li><li class="ch"><a href="#ch01">01 · Overview — what this servo is</a><ul><li><a href="#ch01-in-one-paragraph">In one paragraph</a></li><li><a href="#ch01-specifications">Specifications</a></li><li><a href="#ch01-variants">Variants</a></li><li><a href="#ch01-photos-that-show-the-details">Photos that show the details</a></li><li><a href="#ch01-relationship-to-other-products">Relationship to other products</a></li></ul></li><li class="ch"><a href="#ch02">02 · Hardware and wiring</a><ul><li><a href="#ch02-the-four-wires">The four wires ✅</a></li><li><a href="#ch02-the-usb-ttl-adapter-used-for-all-tests">The USB-TTL adapter used for all tests ✅</a></li><li><a href="#ch02-logic-level-the-one-big-unknown">Logic level: the one big unknown</a></li><li><a href="#ch02-power">Power ✅</a></li><li><a href="#ch02-cable-length-and-noise">Cable length and noise</a></li><li><a href="#ch02-inside-the-servo-teardown-photos">Inside the servo (teardown photos)</a></li><li><a href="#ch02-waterproofing">Waterproofing</a></li></ul></li><li class="ch"><a href="#ch03">03 · Protocol</a><ul><li><a href="#ch03-summary">Summary ✅</a></li><li><a href="#ch03-serial-parameters">Serial parameters</a></li><li><a href="#ch03-packet-format">Packet format</a></li><li><a href="#ch03-instructions">Instructions</a></li><li><a href="#ch03-replies-what-a-reply-does-not-tell-you">Replies: what a reply does not tell you</a></li><li><a href="#ch03-timing">Timing</a></li><li><a href="#ch03-the-10-second-torque-timer">The 10-second torque timer</a></li><li><a href="#ch03-quirks-worth-knowing">Quirks worth knowing</a></li><li><a href="#ch03-cheat-sheet-ready-to-send-bytes-for-id-1">Cheat sheet — ready-to-send bytes for ID 1</a></li><li><a href="#ch03-compatibility-with-dynamixel-ax-12">Compatibility with Dynamixel AX-12</a></li><li><a href="#ch03-protocols-that-do-not-work-with-this-servo">Protocols that do not work with this servo ✅</a></li></ul></li><li class="ch"><a href="#ch04">04 · Register map and calibration</a><ul><li><a href="#ch04-control-table">Control table</a></li><li><a href="#ch04-position-calibration">Position calibration</a></li><li><a href="#ch04-accuracy-and-dynamics">Accuracy and dynamics ✅</a></li></ul></li><li class="ch"><a href="#ch05">05 · IDs and several servos on one RX/TX pair</a><ul><li><a href="#ch05-the-rules">The rules ✅</a></li><li><a href="#ch05-procedure-give-each-servo-its-own-id">Procedure: give each servo its own ID</a></li><li><a href="#ch05-wiring-several-servos-on-one-rxtx-pair">Wiring several servos on one RX/TX pair</a></li><li><a href="#ch05-moving-many-servos-together">Moving many servos together</a></li><li><a href="#ch05-multi-servo-problems-and-what-they-look-like">Multi-servo problems and what they look like</a></li></ul></li><li class="ch"><a href="#ch06">06 · Python: <code>kservo.py</code></a><ul><li><a href="#ch06-command-line">Command line</a></li><li><a href="#ch06-library">Library</a></li><li><a href="#ch06-examples-pythonexamples">Examples (python/examples/)</a></li><li><a href="#ch06-without-the-library-any-language">Without the library (any language)</a></li><li><a href="#ch06-pitfalls">Pitfalls</a></li></ul></li><li class="ch"><a href="#ch07">07 · Arduino (any board)</a><ul><li><a href="#ch07-which-serial-port-does-it-use">Which serial port does it use?</a></li><li><a href="#ch07-wiring">Wiring</a></li><li><a href="#ch07-upload-and-use">Upload and use</a></li><li><a href="#ch07-using-the-protocol-in-your-own-sketch">Using the protocol in your own sketch</a></li><li><a href="#ch07-resource-use-from-the-compile-check">Resource use (from the compile check)</a></li><li><a href="#ch07-tests-you-can-run">Tests you can run</a></li></ul></li><li class="ch"><a href="#ch08">08 · Diagnosis and troubleshooting</a><ul><li><a href="#ch08-five-minute-checklist">Five-minute checklist</a></li><li><a href="#ch08-decision-tree-nothing-answers">Decision tree: &quot;nothing answers&quot;</a></li><li><a href="#ch08-symptom-table">Symptom table</a></li><li><a href="#ch08-the-servo-stops-halfway-goes-back-shows-torque-off">The servo stops halfway / goes back / shows torque off</a></li><li><a href="#ch08-procedures">Procedures</a></li><li><a href="#ch08-failure-signatures-seen-during-the-bring-up-all-real-events">Failure signatures seen during the bring-up (all ✅ real events)</a></li><li><a href="#ch08-windows-arduino-specifics">Windows / Arduino specifics</a></li><li><a href="#ch08-reference-what-normal-looks-like">Reference: what &quot;normal&quot; looks like ✅</a></li><li><a href="#ch08-when-to-suspect-a-dead-servo">When to suspect a dead servo</a></li></ul></li><li class="ch"><a href="#ch09">09 · FAQ</a><ul><li><a href="#ch09-what-is-this-thing-a-stepper-motor">What is this thing? A stepper motor?</a></li><li><a href="#ch09-who-makes-it-and-is-there-a-datasheet">Who makes it and is there a datasheet?</a></li><li><a href="#ch09-why-does-putty-or-any-terminal-show-nothing">Why does PuTTY (or any terminal) show nothing?</a></li><li><a href="#ch09-which-baud-rate">Which baud rate?</a></li><li><a href="#ch09-what-is-the-default-id-how-do-i-change-it">What is the default ID? How do I change it?</a></li><li><a href="#ch09-does-a-new-id-survive-a-power-cycle">Does a new ID survive a power cycle?</a></li><li><a href="#ch09-how-do-i-connect-several-servos-to-one-rxtx-pair">How do I connect several servos to one RX/TX pair?</a></li><li><a href="#ch09-how-many-servos-can-i-connect">How many servos can I connect?</a></li><li><a href="#ch09-can-i-power-it-from-the-usb-ttl-adapter-or-the-arduino">Can I power it from the USB-TTL adapter or the Arduino?</a></li><li><a href="#ch09-what-voltage-can-i-use-6-v-74-v-12-v">What voltage? Can I use 6 V, 7.4 V, 12 V?</a></li><li><a href="#ch09-is-it-33-v-or-5-v-logic">Is it 3.3 V or 5 V logic?</a></li><li><a href="#ch09-can-i-set-the-speed">Can I set the speed?</a></li><li><a href="#ch09-how-fast-is-it">How fast is it?</a></li><li><a href="#ch09-how-do-i-hold-a-position">How do I hold a position?</a></li><li><a href="#ch09-why-did-the-servo-let-go-by-itself">Why did the servo let go by itself?</a></li><li><a href="#ch09-how-accurate-is-it">How accurate is it?</a></li><li><a href="#ch09-what-is-the-travel">What is the travel?</a></li><li><a href="#ch09-can-it-rotate-continuously-wheel-mode">Can it rotate continuously (wheel mode)?</a></li><li><a href="#ch09-how-do-i-convert-positions-to-degrees">How do I convert positions to degrees?</a></li><li><a href="#ch09-does-it-have-a-built-in-led-or-buzzer">Does it have a built-in LED or buzzer?</a></li><li><a href="#ch09-the-write-says-ok-but-nothing-changed-why">The write says &quot;OK&quot; but nothing changed. Why?</a></li><li><a href="#ch09-can-i-use-dynamixel-software-or-libraries">Can I use Dynamixel software or libraries?</a></li><li><a href="#ch09-what-does-reset-instruction-0x06-do-should-i-send-it">What does RESET (instruction 0x06) do? Should I send it?</a></li><li><a href="#ch09-can-i-change-the-baud-rate">Can I change the baud rate?</a></li><li><a href="#ch09-is-it-waterproof">Is it waterproof?</a></li><li><a href="#ch09-which-adapter-do-i-need">Which adapter do I need?</a></li><li><a href="#ch09-does-it-work-on-linux-macos-raspberry-pi">Does it work on Linux / macOS / Raspberry Pi?</a></li><li><a href="#ch09-where-do-i-buy-more">Where do I buy more?</a></li><li><a href="#ch09-i-found-something-new-where-do-i-put-it">I found something new. Where do I put it?</a></li></ul></li><li class="ch"><a href="#ch10">10 · Research notes — how it was identified</a><ul><li><a href="#ch10-what-the-evidence-said">What the evidence said</a></li><li><a href="#ch10-protocol-families-tried-all-read-only">Protocol families tried (all read-only)</a></li><li><a href="#ch10-sources-what-each-gave-us">Sources (what each gave us)</a></li><li><a href="#ch10-dead-ends-so-you-do-not-repeat-them">Dead ends (so you do not repeat them)</a></li><li><a href="#ch10-open-leads-best-next-steps">Open leads (best next steps)</a></li><li><a href="#ch10-message-to-the-seller-copy-paste">Message to the seller (copy-paste)</a></li><li><a href="#ch10-what-we-still-do-not-know">What we still do not know</a></li></ul></li><li class="ch"><a href="#ch11">11 · Test log and open tests</a><ul><li><a href="#ch11-completed-runs">Completed runs</a></li><li><a href="#ch11-t1-logic-level-of-the-servo-tx-wire">T1 · Logic level of the servo TX wire</a></li><li><a href="#ch11-t2-does-a-changed-id-survive-a-power-cycle">T2 · Does a changed ID survive a power cycle?</a></li><li><a href="#ch11-t3-measure-the-travel-of-your-variant">T3 · Measure the travel of your variant</a></li><li><a href="#ch11-t4-two-servos-on-one-bus">T4 · Two servos on one bus</a></li><li><a href="#ch11-t5-stall-current-and-supply-sizing">T5 · Stall current and supply sizing</a></li><li><a href="#ch11-t6-baud-register-write-advanced-risky">T6 · Baud-register write (advanced, risky)</a></li><li><a href="#ch11-t7-dynamixel-tools">T7 · Dynamixel tools</a></li><li><a href="#ch11-t8-the-steel-gear-360-variant">T8 · The steel-gear (360°) variant</a></li><li><a href="#ch11-t9-arduino-on-real-hardware">T9 · Arduino on real hardware</a></li><li><a href="#ch11-t10-longer-cables-and-noise">T10 · Longer cables and noise</a></li><li><a href="#ch11-t11-supply-voltage-range">T11 · Supply voltage range</a></li><li><a href="#ch11-t12-photos">T12 · Photos</a></li></ul></li><li class="ch"><a href="#ch12">12 · Image gallery — every photo, with the Chinese captions translated</a><ul><li><a href="#ch12-the-sellers-listing-text-fig-listing-text">The seller&#x27;s listing text (fig-listing-text)</a></li><li><a href="#ch12-figures">Figures</a></li><li><a href="#ch12-the-authors-photos-and-screenshots">The author&#x27;s photos and screenshots</a></li><li><a href="#ch12-original-files-images-figures">Original files (images/) → figures</a></li></ul></li></ol></div><section class="chapter" id="sec00"><h1 id="ch00">Introduction</h1>
+<p>Everything needed to use the <strong>60 g, 5 V, waterproof, all-metal-gear, 4-wire serial bus servo</strong> that is sold on Taobao as
+<em>库存拆机 串口总线舵机</em> ("stock, machine-disassembled serial bus servo") and carries a <strong>KPOWER</strong> label — a servo that comes
+<strong>with no documentation at all</strong>. The protocol, the register map, ID assignment, multi-servo wiring, the power problems and
+their fixes were all worked out on a real unit (December 2026). Nobody should have to research this from scratch again.</p>
+<blockquote>
+<p>It is a <strong>servo</strong> (DC motor + metal gearbox + position sensor + microcontroller), not a stepper motor.</p>
+</blockquote>
+<p><img alt="The servo" src="images/fig-servo-overview.jpg" /></p>
+<h2 id="ch00-30-second-summary">30-second summary</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wires</td>
+<td><strong>black</strong> GND · <strong>red</strong> +5 V · <strong>white</strong> = servo TX → your RX · <strong>yellow</strong> = servo RX ← your TX (crossed, common ground)</td>
+</tr>
+<tr>
+<td>Serial</td>
+<td><strong>117 647 baud</strong> (115 200 also works), 8N1, logic level probably 3.3 V (measure it, see <a href="#ch02">02</a>)</td>
+</tr>
+<tr>
+<td>Protocol</td>
+<td>Dynamixel-1.0 / AX-12 style packets <code>FF FF ID LEN INST PARAMS CHK</code>, factory <strong>ID 1</strong></td>
+</tr>
+<tr>
+<td>Position</td>
+<td>goal register <code>0x1E</code>, present <code>0x24</code>, 16-bit little-endian, <strong>1 unit = 0.175°</strong>, travel ≈ <strong>207°</strong> (100 … 1279)</td>
+</tr>
+<tr>
+<td>Several servos</td>
+<td>give each a unique ID <strong>one at a time</strong> (unlock register <code>0x2F</code>, write ID register <code>0x03</code>), then wire them as in <a href="#ch05">05</a></td>
+</tr>
+<tr>
+<td>Power</td>
+<td>needs a <strong>real 5 V ≥ 2 A supply</strong> — USB power collapses on big moves. No speed setting exists: move in small steps</td>
+</tr>
+<tr>
+<td>Safety timer</td>
+<td>torque switches itself <strong>off ~10 s after the last WRITE</strong> — re-send the goal at least every 5 s to hold a position</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch00-start-here">Start here</h2>
+<table>
+<thead>
+<tr>
+<th>Document</th>
+<th>What is in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#ch00">00 Quick start</a></td>
+<td>wire it, scan it, move it — 10 minutes</td>
+</tr>
+<tr>
+<td><a href="#ch01">01 Overview</a></td>
+<td>what the servo is, specifications, variants, photos</td>
+</tr>
+<tr>
+<td><a href="#ch02">02 Hardware and wiring</a></td>
+<td>pinout, USB-TTL adapters, logic levels, power, diagrams</td>
+</tr>
+<tr>
+<td><a href="#ch03">03 Protocol</a></td>
+<td>packet format, instructions, quirks, timing, hex cheat sheet</td>
+</tr>
+<tr>
+<td><a href="#ch04">04 Register map</a></td>
+<td>every register we understand, calibration, raw dump</td>
+</tr>
+<tr>
+<td><a href="#ch05">05 IDs and multi-servo</a></td>
+<td><strong>set IDs, connect many servos to one RX/TX pair</strong>, sync moves</td>
+</tr>
+<tr>
+<td><a href="#ch06">06 Python</a></td>
+<td><code>kservo.py</code> library, command line, examples</td>
+</tr>
+<tr>
+<td><a href="#ch07">07 Arduino</a></td>
+<td>sketch for any Arduino-compatible board, wiring per board</td>
+</tr>
+<tr>
+<td><a href="#ch08">08 Diagnosis</a></td>
+<td>"nothing answers", brown-outs, wrong baud … symptom → cause → fix</td>
+</tr>
+<tr>
+<td><a href="#ch09">09 FAQ</a></td>
+<td>the questions everyone asks</td>
+</tr>
+<tr>
+<td><a href="#ch10">10 Research notes</a></td>
+<td>how it was identified, sources, dead ends, message to the seller</td>
+</tr>
+<tr>
+<td><a href="#ch11">11 Test log</a></td>
+<td>raw measurements and the <strong>open tests you can still run</strong></td>
+</tr>
+<tr>
+<td><a href="#ch12">12 Image gallery</a></td>
+<td>every photo with the Chinese captions translated</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch00-reading-the-status-marks">Reading the status marks</h2>
+<p>Every claim in the documentation carries one of these:</p>
+<ul>
+<li>✅ <strong>verified</strong> — measured on the real servo (date and method in <a href="#ch11">11</a>)</li>
+<li>🔶 <strong>inferred</strong> — from photos, the seller's listing or a closely related KPOWER firmware; plausible but not proven</li>
+<li>❓ <strong>unknown / not tested</strong> — listed as open tests in <a href="#ch11">11</a></li>
+</ul>
+<h2 id="ch00-repository-layout">Repository layout</h2>
+<pre style="font-size:6.9pt"><code>README.md                      this file
+KPOWER-Serial-Servo-Guide.pdf  all documents in one PDF
+docs/                          the documentation (Markdown) and docs/images
+python/kservo.py               driver + command line tool (needs pyserial)
+python/examples/               three short sample scripts
+arduino/KServoBus/             Arduino sketch (works on any Arduino-compatible board) + protocol header
+tools/probe.py                 &quot;which protocol / baud does my servo speak?&quot; auto-detector
+tools/make_*.py, build_pdf.py  rebuild figures, charts and the PDF (check_links.py checks every link)
+tools/pio/platformio.ini       compile-check of the sketch for several boards
+tests/host_test.cpp            tests the Arduino protocol code on a PC against bytes captured from the real servo
+images/                        the original photos and screenshots (raw)
+</code></pre>
+<h2 id="ch00-quick-commands">Quick commands</h2>
+<pre style="font-size:8.0pt"><code class="language-powershell">pip install pyserial
+python python/kservo.py scan                 # find servos            -&gt; servos found at ID: [1]
+python python/kservo.py info 1               # model, firmware, ID, baud, live status
+python python/kservo.py move 1 0 --deg       # smooth move to the middle of the travel
+python python/kservo.py sweep 1 --span 50    # swing 50° back and forth until Ctrl-C
+python python/kservo.py set-id 1 2           # change the ID (connect ONE servo only)
+python python/kservo.py selftest             # offline checks, no hardware needed
+</code></pre>
+<h2 id="ch00-status-of-this-project">Status of this project</h2>
+<p>Tested on <strong>one</strong> servo with a CH340 USB-TTL adapter on Windows 11. The Arduino sketch is compile-tested for AVR boards
+(UNO, Nano, Mega, Leonardo) and its protocol code is tested on a PC against real bytes, but it has <strong>not yet run on real
+Arduino hardware</strong>. Multi-servo wiring with the diode network is documented but <strong>not yet tried with two servos</strong>; whether
+a changed ID survives a power cycle is <strong>not yet verified</strong>. Both are the first items in the open-tests checklist
+(<a href="#ch11">11</a>) — please report results.</p></section><section class="chapter" id="sec00"><h1 id="ch00">00 · Quick start (10 minutes)</h1>
+<h2 id="ch00-what-you-need">What you need</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The servo</td>
+<td>four wires: black, red, white, yellow</td>
+</tr>
+<tr>
+<td>USB-TTL adapter with <strong>3.3 V</strong> logic</td>
+<td>CH340, CP2102, FTDI … The one used here is a CH340 board with the jumper on <strong>3V3</strong> (<a href="#ch02">photo</a>)</td>
+</tr>
+<tr>
+<td><strong>5 V power supply, ≥ 2 A</strong></td>
+<td>plus a 470–1000 µF capacitor. The adapter's own USB 5 V pin is enough for tiny moves only</td>
+</tr>
+<tr>
+<td>4 jumper wires, a PC with Python 3.8+</td>
+<td><code>pip install pyserial</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch00-1-wire-it">1 · Wire it</h2>
+<pre style="font-size:7.1pt"><code>   USB-TTL adapter (3.3 V logic)                                Servo
+   +-----------------------------+
+   | GND  ---------------------------------+------------------- black   GND
+   | RXD  &lt;--------------------------------------------------- white   servo TX
+   | TXD  ---------------------------------------------------&gt; yellow  servo RX
+   | 5V   (leave unconnected when you use a separate supply)
+   +-----------------------------+
+                                              5 V supply
+                                         +  ------------------- red     +5 V   (470-1000 uF across red/black)
+                                         -  ----+-------------- black   GND  (same GND as the adapter!)
+</code></pre>
+<ul>
+<li><strong>TX and RX are crossed</strong>: the servo's <em>TX</em> (white) goes to the adapter's <em>RXD</em>; the servo's <em>RX</em> (yellow) goes to the adapter's <em>TXD</em>.</li>
+<li><strong>All grounds connected together</strong> (servo, supply, adapter). No common ground = no communication.</li>
+<li>For a first test you may take +5 V from the adapter's <code>5V</code> pin (red wire), but only tiny moves will work on USB power
+  (<a href="#ch08">why</a>).</li>
+</ul>
+<h2 id="ch00-2-install">2 · Install</h2>
+<pre style="font-size:8.0pt"><code class="language-powershell">pip install pyserial
+</code></pre>
+<p>The CH340 adapter needs the WCH driver on older Windows; Windows 10/11 usually installs it automatically and the adapter
+appears as <code>USB-SERIAL CH340 (COMx)</code> in Device Manager.</p>
+<h2 id="ch00-3-talk-to-it">3 · Talk to it</h2>
+<pre style="font-size:7.3pt"><code class="language-powershell">python python/kservo.py ports          # COM3  1A86:7523  USB-SERIAL CH340 (COM3)
+python python/kservo.py scan           # servos found at ID: [1]
+python python/kservo.py info 1         # model 12, firmware 24, ID 1, baud register 16 (= 117647 baud) ...
+python python/kservo.py move 1 0 --deg # smooth move to the middle of the travel (torque switches on)
+python python/kservo.py move 1 -40 --deg --release
+python python/kservo.py sweep 1 --span 50    # swing 50 degrees back and forth; Ctrl-C stops and releases
+</code></pre>
+<p>If you have several ports, add <code>--port COM5</code>. All commands are described in <a href="#ch06">06</a>.</p>
+<p>What a healthy <code>scan</code> looks like:</p>
+<pre style="font-size:8.0pt"><code>servos found at ID: [1]
+  ID   1  pos  799 ( +19.3 deg)  4.6 V  32 C  torque off
+</code></pre>
+<p><code>4.6 V</code> is normal on USB power (5 V minus a protection diode); <code>torque off</code> means the horn turns freely until you
+command a move.</p>
+<h2 id="ch00-4-arduino-instead-of-a-pc">4 · Arduino instead of a PC</h2>
+<ol>
+<li>Open <code>arduino/KServoBus/KServoBus.ino</code> in the Arduino IDE (the folder must keep its name; it contains <code>KServoProto.h</code>).</li>
+<li>Wire the servo to the board as in <a href="#ch07">07</a> (UNO/Nano: white → D10, yellow ← D11 through a 1 kΩ + 2 kΩ divider; Mega: RX1/TX1; ESP32: GPIO16/17).</li>
+<li>Upload, open the Serial Monitor at <strong>115200 baud</strong>, line ending <strong>Newline</strong>, and type <code>scan</code>, then <code>move 1 689</code>, <code>sweep 1</code>.</li>
+</ol>
+<h2 id="ch00-5-it-does-not-answer">5 · It does not answer?</h2>
+<p>Work through <a href="#ch08">08 Diagnosis</a>, or run the auto-detector which tries every protocol and baud rate:</p>
+<pre style="font-size:8.0pt"><code class="language-powershell">python tools/probe.py all        # about 2.5 minutes, read-only, moves nothing
+</code></pre>
+<p>The two most common causes found so far: a <strong>loose contact</strong> in the dupont sockets on the small servo plug (the servo
+started answering only after being re-plugged) and <strong>TX/RX not crossed</strong>.</p>
+<h2 id="ch00-6-next">6 · Next</h2>
+<ul>
+<li>Several servos on one RX/TX pair → <a href="#ch05">05 IDs and multi-servo</a></li>
+<li>Your own code → <a href="#ch03">03 Protocol</a> has a hex cheat sheet; <a href="#ch06">06</a> shows a 15-line program without the library</li>
+<li>The servo drops torque after ~10 s of silence — see <a href="#ch03">03</a></li>
+</ul></section><section class="chapter" id="sec01"><h1 id="ch01">01 · Overview — what this servo is</h1>
+<p><img alt="Waterproof serial bus servo, ~60 g" src="images/fig-servo-overview.jpg" /></p>
+<p><em>The seller's photo: "防水型串口通讯总线舵机 · 重约60克 · 全金属齿轮 滚珠轴承 大扭矩串口舵机" = waterproof serial-communication
+bus servo, about 60 g, all-metal gears, ball bearings, high-torque serial servo.</em></p>
+<h2 id="ch01-in-one-paragraph">In one paragraph</h2>
+<p>A small <strong>brushed-DC-motor servo</strong> with a metal gearbox, a position sensor and a <strong>32-bit microcontroller board</strong>. Instead of
+the usual PWM pulse it is controlled over a <strong>serial bus</strong>: you send small binary packets (position target, torque on/off …)
+and read back position, load, supply voltage and temperature. Each servo has an <strong>ID</strong>, so many servos can share one cable.
+It was sold as unused "stock, taken from a machine" (库存拆机), so the original connector is missing and there is <strong>no datasheet</strong>.
+The packets turned out to be <strong>Dynamixel-1.0 / AX-12 style</strong> ✅ (<a href="#ch03">03</a>).</p>
+<p>Not a stepper motor: the internal motor is a DC can motor with two wires (visible in the teardown photos below), and
+there is position feedback.</p>
+<h2 id="ch01-specifications">Specifications</h2>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Value</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brand marking</td>
+<td><strong>KPOWER</strong> (label with <code>kpower.com</code>)</td>
+<td>✅ photo (<a href="#ch12">12</a>)</td>
+</tr>
+<tr>
+<td>Label codes</td>
+<td><code>W2116 V21</code> and <code>W2440 V25</code> (partly blurred in the photos)</td>
+<td>🔶</td>
+</tr>
+<tr>
+<td>Boards inside</td>
+<td><code>KPower PB120</code> (main board) and <code>DS-P005A V1.0 2024-08</code> (MCU board)</td>
+<td>✅ photo</td>
+</tr>
+<tr>
+<td>Controller</td>
+<td>32-bit MCU in a small QFN package (marking unreadable), dual-MOSFET H-bridge (<code>9926A</code> marking)</td>
+<td>🔶 photo</td>
+</tr>
+<tr>
+<td>Motor</td>
+<td>brushed DC can motor, two wires</td>
+<td>✅ photo</td>
+</tr>
+<tr>
+<td>Weight</td>
+<td>≈ 60 g</td>
+<td>🔶 listing</td>
+</tr>
+<tr>
+<td>Body</td>
+<td>40.5 × 37.5 mm footprint, <strong>19.6 mm</strong> thick</td>
+<td>🔶 listing drawing</td>
+</tr>
+<tr>
+<td>Output spline</td>
+<td><strong>25 teeth, Ø 6 mm</strong>, M3 threaded hole in the centre (horn screw M3)</td>
+<td>🔶 listing</td>
+</tr>
+<tr>
+<td>Gears</td>
+<td>all metal — brass, steel, or half-brass/half-steel depending on variant</td>
+<td>🔶 listing</td>
+</tr>
+<tr>
+<td>Bearings</td>
+<td>ball bearing on the output shaft front <strong>and</strong> rear</td>
+<td>🔶 listing</td>
+</tr>
+<tr>
+<td>Sealing</td>
+<td>rubber O-rings at the output shaft and the case seam ("waterproof"); no IP rating given</td>
+<td>🔶 listing photo</td>
+</tr>
+<tr>
+<td>Supply voltage</td>
+<td><strong>5 V</strong> (listing). Works at the 4.6–4.7 V it gets from a USB port; registers hold a 3.3 … 6.5 V window</td>
+<td>✅ / ❓</td>
+</tr>
+<tr>
+<td>Interface</td>
+<td>4-wire UART: separate TX and RX wires, <strong>117 647 baud</strong>, 8N1</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Protocol</td>
+<td>Dynamixel-1.0-style packets, ID 1 by default, ID range 1 … 250</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Feedback</td>
+<td>position, speed(?), load, voltage, temperature</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Position resolution</td>
+<td><strong>0.175° per unit</strong> (≈ 2048 units per turn)</td>
+<td>✅ camera-calibrated</td>
+</tr>
+<tr>
+<td>Travel of the tested unit</td>
+<td>positions 100 … 1279 = <strong>≈ 207°</strong> (seller: "about 180°" for brass versions, "none" for steel)</td>
+<td>✅ / 🔶</td>
+</tr>
+<tr>
+<td>Step response</td>
+<td>50 units (8.8°) in ≈ 90 ms at full power</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Repeatability</td>
+<td>end positions repeat within ±1–2 units over 500+ cycles</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Speed / torque setting</td>
+<td>none — the registers exist but <strong>ignore writes</strong></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Safety</td>
+<td>torque auto-off ≈ 10 s after the last WRITE</td>
+<td>✅</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch01-probably-the-same-mechanics-as-kpowers-m0600">Probably the same mechanics as KPOWER's M0600 🔶</h3>
+<p>KPOWER's public product page for the <strong>M0600</strong> ("6 kg plastic-cased metal-geared brushed standard servo") lists
+40.9 × 19.9 × 37.4 mm, 60 g, 25T spline, 2 ball bearings, metal gears, brushed DC motor, potentiometer, 4.8–7.4 V,
+stall torque 8 kg·cm and stall current 2.8 A at 6 V, <strong>PWM only</strong> — that matches this servo's body, weight and spline. The
+serial version is probably the same mechanics with a different controller board. Treat the M0600 numbers as indicative only;
+none of them was measured on this servo. (<a href="https://www.kpower.com/m0600_servo">https://www.kpower.com/m0600_servo</a>)</p>
+<h2 id="ch01-variants">Variants</h2>
+<p>The seller's listing says the batch contains several versions, shipped at random unless you ask:</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Variants</th>
+<th>Picture</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gears / spline</td>
+<td><strong>steel</strong> (360° no limit) · <strong>brass</strong> (≈180° with a mechanical limit pin) · half brass / half steel. "Now basically all brass-spline versions."</td>
+<td><img alt="" src="images/fig-brass-vs-steel.jpg" /></td>
+</tr>
+<tr>
+<td>Limit pin</td>
+<td>two versions have the pin, one has none</td>
+<td><img alt="" src="images/fig-limit-pin-variants.jpg" /></td>
+</tr>
+<tr>
+<td>Case label</td>
+<td>different stickers, same size</td>
+<td><img alt="" src="images/fig-variant-labels.jpg" /></td>
+</tr>
+<tr>
+<td>Controller board</td>
+<td><code>PB120</code> or <code>DS-P005A</code> — "the internal driver differs a little, all are microcontroller serial"</td>
+<td><img alt="" src="images/fig-internals-two-boards.jpg" /></td>
+</tr>
+<tr>
+<td>Connector</td>
+<td>a red 4-pin plug was glued on; on most units it has fallen off</td>
+<td><img alt="" src="images/fig-connector-glue.jpg" /></td>
+</tr>
+</tbody>
+</table>
+<p>The tested unit has the <strong>brass spline</strong> and a travel of ≈ 207° ✅ (so "about 180°" is only approximate). A steel-gear
+servo with no limit pin may behave differently at the ends of the position range ❓ — see the open tests in <a href="#ch11">11</a>.</p>
+<h3 id="ch01-which-one-do-i-have">Which one do I have?</h3>
+<ol>
+<li>Look at the output spline: golden = brass, silver = steel.</li>
+<li><code>python python/kservo.py info 1</code> — the tested unit reports model <strong>12</strong>, firmware <strong>24</strong>, ID 1, baud register 16.</li>
+<li>Measure the travel with <a href="#ch11">the procedure in 11</a>.</li>
+</ol>
+<h2 id="ch01-photos-that-show-the-details">Photos that show the details</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="" src="images/fig-spline-25t.jpg" /></td>
+<td><strong>Output spline</strong>: "6 mm diameter spline shaft · 25 teeth · 3 mm thread in the middle".</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-oring-seal.jpg" /></td>
+<td><strong>Sealing</strong>: "the 25T output shaft and the body seam both have rubber sealing rings — waterproof" (the green O-ring in the lid). Brass gear train inside.</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-dimensions.jpg" /></td>
+<td><strong>Size</strong>: body thickness 19.6 mm; 37.5 mm and 40.5 mm as drawn.</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-pcb-diode-tx-rx.jpg" /></td>
+<td><strong>Power/signal pads</strong>: diode <code>D1</code> marked <strong>SK34A</strong> (a 3 A Schottky diode) next to the pads silk-screened <strong>TX</strong> and <strong>RX</strong>.</td>
+</tr>
+</tbody>
+</table>
+<p>More photos, with all captions translated, are in <a href="#ch12">12 Image gallery</a>.</p>
+<h2 id="ch01-relationship-to-other-products">Relationship to other products</h2>
+<ul>
+<li><strong>Dynamixel AX-12</strong>: same packet format, same baud-rate formula (2 000 000 / (N + 1), N = 16 → 117 647), model number <strong>12</strong> (= AX-12
+  in Robotis' table) and the same register addresses for torque, goal, present position, speed, load, voltage, temperature and
+  lock. The <em>scale</em> differs (0.175°/unit instead of 0.29°) and several defaults differ. 🔶 (<a href="#ch03">03</a>)</li>
+<li><strong>KPOWER HB200T</strong> drone servo: a community teardown documents Dynamixel-1.0 framing on its single signal wire — the same
+  family of firmware. 🔶 (<a href="#ch10">10</a>)</li>
+<li><strong>KPOWER "KPCD" protocol</strong> (CDBUS-based): <strong>not</strong> what this servo speaks — tested, silent ✅.</li>
+</ul></section><section class="chapter" id="sec02"><h1 id="ch02">02 · Hardware and wiring</h1>
+<h2 id="ch02-the-four-wires">The four wires ✅</h2>
+<p><img alt="Wire colours: black negative, red positive, white TX, yellow RX" src="images/fig-wire-colours.jpg" /></p>
+<p><em>Seller's photo: 黑色负极 红色正极 白色TX 黄色RX = black negative, red positive, white TX, yellow RX.</em></p>
+<table>
+<thead>
+<tr>
+<th>Wire</th>
+<th>Function</th>
+<th>Connect to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>black</strong></td>
+<td>GND</td>
+<td>supply GND <strong>and</strong> adapter/Arduino GND</td>
+</tr>
+<tr>
+<td><strong>red</strong></td>
+<td>+5 V</td>
+<td>5 V supply (≥ 2 A), <strong>not</strong> the Arduino's 5 V pin</td>
+</tr>
+<tr>
+<td><strong>white</strong></td>
+<td>servo <strong>TX</strong> (the servo transmits here)</td>
+<td>your <strong>RX</strong> pin</td>
+</tr>
+<tr>
+<td><strong>yellow</strong></td>
+<td>servo <strong>RX</strong> (the servo listens here)</td>
+<td>your <strong>TX</strong> pin</td>
+</tr>
+</tbody>
+</table>
+<p>TX and RX are <strong>crossed</strong>, exactly like any UART. Verified: with white → adapter RXD and yellow → adapter TXD the servo answers
+every packet (300/300 pings).</p>
+<h3 id="ch02-connector">Connector</h3>
+<p>Most units arrive with bare wires or with a <strong>small red 4-pin plug</strong> that is glued on and often broken (the seller notes the red
+plug housings "mostly fell off"). The tested unit has the red plug and the author connected it with four dupont sockets:</p>
+<p><img alt="Dupont sockets pushed onto the servo's red plug" src="images/photo-dupont-to-servo-plug.jpg" /></p>
+<p>The pins of that plug are very close together; the sockets are a <strong>loose fit</strong>. Loose contact was the most likely cause of the
+only unexplained failure so far: on day 1 nothing answered, after the author re-plugged the connector it answered
+immediately (<a href="#ch08">08</a>). For permanent use <strong>solder</strong> the wires or use a proper 4-pin connector, and put heat-shrink
+over the joints.</p>
+<h2 id="ch02-the-usb-ttl-adapter-used-for-all-tests">The USB-TTL adapter used for all tests ✅</h2>
+<p><img alt="CH340 USB TO TTL adapter, header GND RXD TXD 3V3 VCC 5V" src="images/photo-usb-ttl-adapter.jpg" /></p>
+<ul>
+<li>Chip <strong>CH340</strong> (USB ID <code>1A86:7523</code>, Windows name <code>USB-SERIAL CH340 (COMx)</code>, service <code>CH341SER</code>).</li>
+<li>Header, left to right: <code>GND  RXD  TXD  3V3  VCC  5V</code>. The <strong>yellow jumper bridges 3V3 and VCC</strong>, i.e. the data pins run at
+  <strong>3.3 V</strong> logic (move it to 5V for 5 V logic — <strong>not</strong> recommended for this servo, see below).</li>
+<li>The photo shows the servo's red wire on the <code>5V</code> pin: that is USB power, which is <strong>too weak</strong> for anything but tiny moves.</li>
+<li><code>RXD</code> receives (connect the servo's white wire), <code>TXD</code> transmits (connect the yellow wire). Names are from the adapter's
+  point of view.</li>
+</ul>
+<p>Any 3.3 V UART adapter works the same way (CP2102, FT232 …) — baud rates around 117 kbaud are no problem for them. Round-trip
+time through the CH340 on Windows was <strong>4.4 ms</strong> per packet pair (<a href="#ch11">11</a>); the wire time itself is only ≈ 1 ms.</p>
+<h2 id="ch02-logic-level-the-one-big-unknown">Logic level: the one big unknown</h2>
+<p>❓ The seller does not say whether the servo's UART is 3.3 V or 5 V, and the photos show a 32-bit MCU, a Schottky diode <code>SK34A</code> (D1)
+in the supply path and no visible level shifter. Facts:</p>
+<ul>
+<li>✅ <strong>3.3 V from the adapter works</strong> perfectly (the servo's RX accepts 3.3 V; 100 % reliable).</li>
+<li>❓ The <strong>voltage on the white wire</strong> (servo TX) is not known: either ≈ 3.3 V or the servo's own supply (≈ 4.6 V on USB).</li>
+<li>❓ Whether the yellow wire (servo RX) <strong>tolerates 5 V</strong> is not known.</li>
+</ul>
+<p><strong>Measure it</strong> (30 seconds, a multimeter is enough): power the servo, measure between the <strong>white wire and black wire</strong> while
+the bus is idle. ≈ 3.3 V → 3.3 V logic. 4.3–5 V → logic is the supply voltage. Record the result in
+<a href="#ch11">11 → T1</a>.</p>
+<p>Until you have measured, use the <strong>safe default</strong> wiring:</p>
+<table>
+<thead>
+<tr>
+<th>Your board</th>
+<th>Arduino/adapter TX → servo <strong>yellow</strong></th>
+<th>servo <strong>white</strong> → Arduino/adapter RX</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>3.3 V</strong> board (ESP32, RP2040/Pico, STM32, Due, Zero/MKR, 3.3 V Pro Mini)</td>
+<td>direct</td>
+<td>direct only if you measured ≤ 3.6 V on the white wire; otherwise divider 1 kΩ + 2.2 kΩ to GND, or the diode network of <a href="#ch05">05</a></td>
+</tr>
+<tr>
+<td><strong>5 V</strong> board (UNO, Nano, Mega, Leonardo, Micro)</td>
+<td><strong>divider</strong>: 1 kΩ in series, then 2 kΩ to GND from the servo side (5 V → 3.3 V). 1 kΩ alone is <em>probably</em> enough but unproven</td>
+<td>direct (a 3.3 V or 4.6 V HIGH both read as HIGH on a 5 V board)</td>
+</tr>
+</tbody>
+</table>
+<pre style="font-size:8.0pt"><code>   5 V Arduino TX ----[ 1 kΩ ]----+---------------- servo yellow (RX)
+                                  |
+                               [ 2 kΩ ]
+                                  |
+                                 GND
+</code></pre>
+<h2 id="ch02-power">Power ✅</h2>
+<h3 id="ch02-what-was-measured-usb-5-v-through-the-adapter-2026-12-02">What was measured (USB 5 V through the adapter, 2026-12-02)</h3>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Supply voltage read by the servo</th>
+<th>Load register</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>at rest</td>
+<td><strong>4.6–4.7 V</strong> (USB 5 V minus the diode drop)</td>
+<td>0 … 2</td>
+</tr>
+<tr>
+<td>moving slowly (12 units / 40 ms)</td>
+<td>4.4–4.6 V, dips to <strong>3.5 V</strong></td>
+<td>40 … 80</td>
+</tr>
+<tr>
+<td>start of a 30-unit step</td>
+<td>down to <strong>3.4 V</strong>, spikes up to 6.3 V</td>
+<td>peak ≈ 510</td>
+</tr>
+<tr>
+<td>start of a 50-unit step</td>
+<td>down to <strong>3.3 V</strong>, spikes up to 6.8 V</td>
+<td>peak ≈ <strong>1200</strong></td>
+</tr>
+<tr>
+<td>80–100-unit step, or hitting the end of the travel</td>
+<td>supply collapses; servo stops answering for ~130 ms, the move is <strong>aborted</strong> and the goal falls back; once the USB adapter itself dropped off the PC</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Supply voltage during a 50-unit step" src="images/chart-step-voltage.svg" /></p>
+<p><img alt="Load during a 50-unit step" src="images/chart-step-load.svg" /></p>
+<p>The <strong>load register</strong> is probably in mA ❓ (peak ≈ 1.2–1.5 A, a USB 2.0 port allows 0.5 A). Take KPOWER's M0600 figures as a
+guide for the same mechanics 🔶: <strong>stall current ≈ 2.8 A at 6 V</strong>.</p>
+<h3 id="ch02-what-to-do-about-it">What to do about it</h3>
+<ol>
+<li>Use a <strong>separate 5 V supply</strong>: ≥ <strong>2 A</strong> for one servo, plus ~1 A per extra servo that may move at the same time
+   (stalls of all servos at once are rare, but a start-up of several is not).</li>
+<li><strong>Common ground</strong> between the supply, the servo and the adapter/Arduino.</li>
+<li>A <strong>470–1000 µF</strong> electrolytic capacitor (≥ 10 V) across the servo's red/black wires <strong>right at the servo</strong>, plus 100 nF.</li>
+<li><strong>Short, thick</strong> power wires (≤ 30 cm of 0.5 mm² or thicker; the thin dupont wires are part of the problem).</li>
+<li>Do <strong>not</strong> power the servo from the Arduino 5 V pin — USB limits that to 500 mA and the board's regulator is not meant
+   for motors.</li>
+<li>Until you have a proper supply: <strong>move in small steps</strong> (≤ 40 units ≈ 7° per write; the libraries here ramp automatically).</li>
+<li>Voltage: stay at <strong>5 V</strong>. The servo's registers hold a 3.3 … 6.5 V window ❓ and KPOWER's M0600 is specified to 7.4 V, but
+   nothing above 5.5 V was tested. <strong>Never connect 9–12 V.</strong> Never reverse the polarity: the Schottky diode <code>D1</code> (SK34A) may or
+   may not protect against it ❓.</li>
+</ol>
+<pre style="font-size:8.0pt"><code>   5 V supply +  -----+----------------------------- servo red
+                      |
+                  [ 470-1000 µF ]  (+ 100 nF)  right at the servo
+                      |
+   5 V supply -  -----+----+------------------------ servo black
+                           |
+                           +------------------------ adapter / Arduino GND   (common ground)
+
+   adapter RXD  &lt;--------------------------------- servo white
+   adapter TXD  --------------------------------&gt; servo yellow          (adapter 5V pin not used)
+</code></pre>
+<h2 id="ch02-cable-length-and-noise">Cable length and noise</h2>
+<p>Not measured ❓. At 117 kbaud a few metres of ordinary cable normally work; keep the two signal wires away from the motor
+power wires, keep the ground wire in the same cable, and keep the signal wires short while testing. Multi-servo harnesses:
+see <a href="#ch05">05</a>.</p>
+<h2 id="ch02-inside-the-servo-teardown-photos">Inside the servo (teardown photos)</h2>
+<p><img alt="Two controller boards, DC motor, cable entry" src="images/fig-internals-two-boards.jpg" /></p>
+<p><em>"内部驱动有点区别 · 都是单片机串口" = the internal driver differs a little · all are microcontroller serial.</em></p>
+<p><img alt="PCB with KPower PB120 marking, 9926A MOSFETs, five test pads" src="images/fig-pcb-kpower-pb120.jpg" /></p>
+<ul>
+<li>The <strong><code>R C D + −</code> pads</strong> (five round pads in a row) look like the programming header of the microcontroller 🔶
+  (reset / clock / data / power / ground, i.e. SWD). Do not use them unless you know what you are doing — rewriting the firmware
+  is not covered here.</li>
+<li><code>9926A</code> is the marking of a dual-N-MOSFET package 🔶: two of them form the H-bridge that drives the motor.
+<img alt="32-bit microcontroller board" src="images/fig-pcb-mcu-board.jpg" /></li>
+</ul>
+<p><em>"32位单片机主控" = 32-bit microcontroller main control.</em></p>
+<h2 id="ch02-waterproofing">Waterproofing</h2>
+<p>The listing shows rubber O-rings at the output shaft and the case seam (green ring in the lid photo in <a href="#ch01">01</a>).
+No IP rating is given ❓. <strong>The wire exit and the connector are not sealed</strong> — protect the connection yourself (heat-shrink
+with glue, potting) if the servo will get wet. Never power a wet servo with the connector exposed.</p></section><section class="chapter" id="sec03"><h1 id="ch03">03 · Protocol</h1>
+<p>Everything in this chapter was verified on the real servo unless marked otherwise (details in <a href="#ch11">11</a>).</p>
+<h2 id="ch03-summary">Summary ✅</h2>
+<ul>
+<li>UART, <strong>8 data bits, no parity, 1 stop bit</strong>, <strong>117 647 baud</strong> (115 200 also works), full-duplex pair (separate TX and RX wires).</li>
+<li><strong>Master / slave</strong>: the servo only ever answers a request addressed to its ID. Nothing is sent spontaneously.</li>
+<li><strong>Dynamixel-1.0-style packets</strong>: <code>FF FF ID LEN INST PARAMS… CHK</code>.</li>
+<li>16-bit values are <strong>little-endian</strong> (low byte first).</li>
+<li>The servo is silent on <strong>broadcast</strong> (ID 254) and on IDs it does not own.</li>
+</ul>
+<h2 id="ch03-serial-parameters">Serial parameters</h2>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Format</td>
+<td>8N1</td>
+</tr>
+<tr>
+<td>Baud rate</td>
+<td><strong>117 647</strong> (register <code>0x04</code> = 16 → 2 000 000 / (16 + 1)); <strong>115 200 works too</strong></td>
+</tr>
+<tr>
+<td>Tolerance ✅</td>
+<td>50 pings at each rate: −2.1 % (115 200) 50/50 · 0 % 50/50 · <strong>+2.0 % (120 000) 50/50</strong> · +3.7 % 11/50 · −3.5 % 0/50 · −4.8 % 0/50 · +5.4 % 0/50. Stay within <strong>±2 %</strong>.</td>
+</tr>
+<tr>
+<td>Idle line</td>
+<td>high</td>
+</tr>
+</tbody>
+</table>
+<p>Why this matters for Arduino boards: a <strong>16 MHz ATmega328P/2560</strong> (UNO, Nano, Mega) running <code>Serial.begin(115200)</code> really
+generates <strong>117 647 baud</strong> (UBRR = 16 with the double-speed bit) — exactly the servo's native rate. An <strong>8 MHz</strong> AVR
+(3.3 V Pro Mini) gets 111 111 baud at best (−5.6 %), which is <strong>outside</strong> the tolerance: use a 16 MHz board or another UART.</p>
+<h2 id="ch03-packet-format">Packet format</h2>
+<pre style="font-size:7.5pt"><code> request   FF FF | ID | LEN | INST | PARAM 1 … PARAM n | CHK
+ reply     FF FF | ID | LEN | ERR  | PARAM 1 … PARAM m | CHK
+
+ ID    1 … 250 = servo ID, 254 (0xFE) = broadcast. In a reply: the ID of the servo that answers.
+ LEN   number of PARAM bytes + 2                       (so a packet is LEN + 4 bytes long)
+ INST  instruction (table below)          ERR  error byte of the reply (always 0 in all our tests)
+ CHK   ~(ID + LEN + INST + PARAM1 + … + PARAMn)  &amp; 0xFF        (the two FF header bytes are NOT summed)
+</code></pre>
+<p>Worked example — <strong>ping ID 1</strong>: <code>ID=01 LEN=02 INST=01</code> → sum = 0x04 → ~0x04 = <strong>0xFB</strong> → <code>FF FF 01 02 01 FB</code>.
+The servo answers <code>FF FF 01 02 00 FC</code>: ID 1, LEN 2, error 0, checksum ~(01+02+00) = 0xFC.</p>
+<p>Checksum in code:</p>
+<pre style="font-size:8.0pt"><code class="language-python">def checksum(b): return ~sum(b) &amp; 0xFF            # b = ID ... last PARAM
+</code></pre>
+<pre style="font-size:7.9pt"><code class="language-c">uint8_t checksum(const uint8_t *p, uint8_t n) { uint8_t s = 0; while (n--) s += *p++; return ~s; }
+</code></pre>
+<h2 id="ch03-instructions">Instructions</h2>
+<table>
+<thead>
+<tr>
+<th>INST</th>
+<th>Name</th>
+<th>PARAMS</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x01</code></td>
+<td><strong>PING</strong></td>
+<td>none → reply with no params</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>0x02</code></td>
+<td><strong>READ</strong></td>
+<td><code>addr, count</code> → reply carries <code>count</code> bytes</td>
+<td>✅ (up to 64 bytes tested)</td>
+</tr>
+<tr>
+<td><code>0x03</code></td>
+<td><strong>WRITE</strong></td>
+<td><code>addr, data…</code> → reply carries 5 telemetry bytes</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td><strong>REG_WRITE</strong></td>
+<td>like WRITE but <em>stored</em>; nothing happens until ACTION</td>
+<td>✅ (goal register)</td>
+</tr>
+<tr>
+<td><code>0x05</code></td>
+<td><strong>ACTION</strong></td>
+<td>none; broadcast starts all stored REG_WRITEs; no reply</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td>RESET (factory defaults in the Dynamixel standard)</td>
+<td>—</td>
+<td>❓ <strong>never tested — do not send</strong>: it may rewrite ID, baud rate and calibration</td>
+</tr>
+<tr>
+<td><code>0x83</code></td>
+<td><strong>SYNC_WRITE</strong></td>
+<td><code>addr, length, (ID, data…) × N</code> to ID 254; no reply</td>
+<td>✅ (1 servo and a 2-ID list)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>READ</strong> <code>addr count</code>: e.g. <code>FF FF 01 04 02 24 02 D2</code> reads the present position; reply <code>FF FF 01 04 00 41 03 B6</code> → bytes <code>41 03</code>
+  → 0x0341 = <strong>833</strong>.</li>
+<li><strong>WRITE</strong> <code>addr data…</code>: e.g. goal position 689 (0x02B1): <code>FF FF 01 05 03 1E B1 02 25</code>.</li>
+<li><strong>SYNC_WRITE</strong>: <code>FF FF FE LEN 83 1E 02 [ID lo hi] [ID lo hi] … CHK</code> with <code>LEN = 3 × N + 4</code>. Each servo picks its own
+  <code>[ID lo hi]</code> slot out of the list, the others are ignored ✅ (two-entry list: ID 1 took its value, ID 2 does not exist).</li>
+<li><strong>REG_WRITE + ACTION</strong>: after <code>REG_WRITE goal</code> the goal register stays unchanged; after the broadcast <code>ACTION</code>
+  (<code>FF FF FE 02 05 FA</code>) it takes the new value and the servo moves ✅.</li>
+<li>A <strong>WRITE</strong> (or REG_WRITE) reply looks like <code>FF FF 01 07 00 18 20 2E 00 00 91</code>: LEN = 7, error 0 and <strong>5 telemetry
+  bytes</strong>: <code>18</code> (constant, equals the firmware version), <code>20</code> = <strong>temperature 32 °C</strong>, <code>2E</code> = <strong>supply 4.6 V</strong> (× 0.1 V),
+  then two bytes that are usually <code>00 00</code> and are sometimes non-zero while the motor is busy (meaning unknown ❓).
+  A ping reply has none; a READ reply has exactly the requested bytes.</li>
+</ul>
+<h2 id="ch03-replies-what-a-reply-does-not-tell-you">Replies: what a reply does not tell you</h2>
+<p>⚠️ The servo answers with an <strong>empty "OK" packet</strong> (<code>FF FF ID 02 00 CHK</code>, identical to a ping reply) in all of these cases ✅:</p>
+<table>
+<thead>
+<tr>
+<th>You sent</th>
+<th>What the servo did</th>
+<th>What it answered</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a request with a <strong>wrong checksum</strong> (READ or WRITE)</td>
+<td>ignored it — a WRITE was <strong>not</strong> executed</td>
+<td>empty OK</td>
+</tr>
+<tr>
+<td>an <strong>unknown instruction</strong> (<code>0x07</code>, <code>0x10</code> …)</td>
+<td>nothing</td>
+<td>empty OK</td>
+</tr>
+<tr>
+<td>a READ with count 0</td>
+<td>nothing</td>
+<td>empty OK</td>
+</tr>
+<tr>
+<td>a WRITE with a wrong LEN</td>
+<td>not executed</td>
+<td>empty OK</td>
+</tr>
+<tr>
+<td>a WRITE to a register that is <strong>locked</strong> (ID/EEPROM area while lock = 1)</td>
+<td>ignored</td>
+<td>normal write reply — <strong>no error flag</strong></td>
+</tr>
+<tr>
+<td>a WRITE to a read-only or ignored register (speed <code>0x20</code>, torque limit <code>0x22</code>)</td>
+<td>ignored</td>
+<td>normal write reply</td>
+</tr>
+</tbody>
+</table>
+<p>So <strong>a reply is not proof that a command was executed</strong>. Libraries must <strong>read back</strong> whatever matters — <code>kservo.py</code> checks the
+length of every READ reply, and <code>set_id()</code> verifies by pinging the new ID. Silence means: wrong ID, no power, wiring, baud rate,
+or a packet that was corrupted so badly that the header was lost.</p>
+<p>Always silent ✅: IDs the servo does not own (including ID 0), the broadcast ID 254 (for every instruction), ACTION, SYNC_WRITE.</p>
+<h2 id="ch03-timing">Timing</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wire time of a ping + reply</td>
+<td>12 bytes × 10 bits / 117 647 ≈ <strong>1.0 ms</strong></td>
+</tr>
+<tr>
+<td>Measured round trip through a CH340 on Windows</td>
+<td><strong>4.05 – 4.7 ms</strong> (median 4.4 ms, 500 pings) — USB latency, not the servo</td>
+</tr>
+<tr>
+<td>16-byte READ round trip</td>
+<td>5.7 – 6.0 ms</td>
+</tr>
+<tr>
+<td>Servo response time</td>
+<td>below the resolution of those measurements; return-delay register = 0</td>
+</tr>
+<tr>
+<td>Recommended reply timeout</td>
+<td><strong>12–30 ms</strong> (20 ms used by <code>kservo.py scan</code>); the Arduino sketch uses 12 ms</td>
+</tr>
+<tr>
+<td>Back-to-back requests</td>
+<td>fine: two pings in one write produced two replies</td>
+</tr>
+<tr>
+<td>Garbage before a packet</td>
+<td>fine: the servo resynchronises on <code>FF FF</code></td>
+</tr>
+<tr>
+<td>Incomplete packet</td>
+<td>the servo waits, then times out by itself; the next packet 150 ms later worked</td>
+</tr>
+</tbody>
+</table>
+<p>A full <strong>scan of IDs 1…250</strong>: ≈ <strong>1 s</strong> with <code>kservo.py</code> (it sends pings back to back in bursts of 16 and collects all replies; 40 scans in a
+row all found the servo) — a naive "one ping, wait for the timeout" loop costs ≈ 8 s on Windows (timer granularity ≈ 15.6 ms per absent ID).
+The Arduino sketch uses the naive loop with a 12 ms timeout: ≈ 3 s.</p>
+<h2 id="ch03-the-10-second-torque-timer">The 10-second torque timer</h2>
+<p>✅ If the servo receives <strong>no WRITE command for ≈ 10 seconds</strong> (between <strong>9 and 10 s</strong>), it switches <strong>torque off by itself</strong>
+and sets the goal register to the present position; the horn then turns freely. Details:</p>
+<ul>
+<li>Reset <strong>only by WRITE-type commands that the servo actually executes</strong>: writing the goal (even the same value), writing the
+  torque register (even <code>1</code> again) — and also by a <strong>broadcast WRITE (ID 254)</strong> and by a <strong>SYNC_WRITE that lists this servo's ID</strong>.</li>
+<li><strong>Not</strong> reset by pings, reads, broadcast pings, requests to other IDs, corrupted packets, a <strong>REG_WRITE that is never
+  followed by ACTION</strong>, or a <strong>SYNC_WRITE that lists only other IDs</strong>.</li>
+<li>Re-enabling is simply writing a goal or <code>torque = 1</code> again.</li>
+</ul>
+<p>Consequences: when your program ends or crashes, the servo lets go ≈ 10 s later (a safety feature). To <strong>hold</strong> a position
+re-send the goal at least every <strong>5 s</strong> (<code>Bus.hold()</code> in Python, <code>holdTick()</code> in the Arduino sketch do this).</p>
+<p>Writing the goal while torque is <strong>off</strong> switches torque <strong>on</strong> automatically ✅.</p>
+<h2 id="ch03-quirks-worth-knowing">Quirks worth knowing</h2>
+<ul>
+<li>
+<p>✅ <strong>SYNC_WRITE, broadcast WRITE and REG_WRITE + ACTION all switch torque on by themselves</strong>, exactly like a plain goal WRITE (tested
+  from the torque-off state with +20 and +40 unit goals; the servo moved every time).</p>
+</li>
+<li>
+<p>✅ <strong>No speed or torque limit</strong>: registers <code>0x20</code> (speed) and <code>0x22</code> (torque limit) accept writes but read back unchanged.
+  Big jumps run at full power and can collapse a weak supply (see <a href="#ch02">02</a>). Ramp the goal in small steps.</p>
+</li>
+<li>✅ <strong>Goal range</strong>: any 16-bit goal is accepted by the register, but the horn only reaches <strong>≈ 100 … 1279</strong> (goals outside are
+  ignored with almost no current).</li>
+<li>✅ READs beyond the register table (above <code>0x7F</code>) return stale bytes from the servo's receive buffer — harmless garbage.</li>
+<li>✅ Position settles ≈ <strong>+4 units</strong> above the goal when approached from below (goal 1000 → 1004, 984 → 988, 950 → 955).</li>
+<li>✅ Unlocking (<code>0x2F = 0</code>) is needed before the ID register accepts a write (<a href="#ch05">05</a>).</li>
+</ul>
+<h2 id="ch03-cheat-sheet-ready-to-send-bytes-for-id-1">Cheat sheet — ready-to-send bytes for ID 1</h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Bytes (hex)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ping ID 1</td>
+<td><code>FF FF 01 02 01 FB</code></td>
+</tr>
+<tr>
+<td>Read present position (2 bytes @0x24)</td>
+<td><code>FF FF 01 04 02 24 02 D2</code></td>
+</tr>
+<tr>
+<td>Read the 20-byte status block @0x18</td>
+<td><code>FF FF 01 04 02 18 14 CC</code></td>
+</tr>
+<tr>
+<td>Torque on</td>
+<td><code>FF FF 01 04 03 18 01 DE</code></td>
+</tr>
+<tr>
+<td>Torque off</td>
+<td><code>FF FF 01 04 03 18 00 DF</code></td>
+</tr>
+<tr>
+<td>Goal = 689 (0x02B1, middle of the travel)</td>
+<td><code>FF FF 01 05 03 1E B1 02 25</code></td>
+</tr>
+<tr>
+<td>Goal = 500 (0x01F4)</td>
+<td><code>FF FF 01 05 03 1E F4 01 E3</code></td>
+</tr>
+<tr>
+<td>Unlock registers (lock = 0)</td>
+<td><code>FF FF 01 04 03 2F 00 C8</code></td>
+</tr>
+<tr>
+<td>Set ID 1 → 2 (after unlock)</td>
+<td><code>FF FF 01 04 03 03 02 F2</code></td>
+</tr>
+<tr>
+<td>Lock registers (lock = 1)</td>
+<td><code>FF FF 01 04 03 2F 01 C7</code></td>
+</tr>
+<tr>
+<td>Ping ID 2</td>
+<td><code>FF FF 02 02 01 FA</code></td>
+</tr>
+<tr>
+<td>Broadcast goal = 689 (no reply)</td>
+<td><code>FF FF FE 05 03 1E B1 02 28</code></td>
+</tr>
+<tr>
+<td>REG_WRITE goal = 689 (stored, not executed)</td>
+<td><code>FF FF 01 05 04 1E B1 02 24</code></td>
+</tr>
+<tr>
+<td>ACTION — start all stored goals (broadcast, no reply)</td>
+<td><code>FF FF FE 02 05 FA</code></td>
+</tr>
+</tbody>
+</table>
+<p>(Generated by <code>kservo.packet()</code>; the checksums are computed, not typed.) Send them from any serial terminal that can transmit
+<strong>hex bytes</strong> — PuTTY cannot, which is why typing text into PuTTY never gets an answer (<a href="#ch09">09 FAQ</a>).</p>
+<h2 id="ch03-compatibility-with-dynamixel-ax-12">Compatibility with Dynamixel AX-12</h2>
+<p>🔶 The servo behaves like a <strong>clone of the Robotis Dynamixel AX-12</strong> (Protocol 1.0):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Dynamixel AX-12</th>
+<th>This servo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Packet</td>
+<td><code>FF FF ID LEN INST … CHK</code></td>
+<td>same ✅</td>
+</tr>
+<tr>
+<td>Baud formula</td>
+<td>2 000 000 / (N + 1)</td>
+<td>same ✅ (N = 16 → 117 647)</td>
+</tr>
+<tr>
+<td>Model number (reg 0x00)</td>
+<td>12</td>
+<td><strong>12</strong> ✅</td>
+</tr>
+<tr>
+<td>Register addresses</td>
+<td>torque <code>0x18</code>, goal <code>0x1E</code>, speed <code>0x20</code>, torque limit <code>0x22</code>, position <code>0x24</code>, speed <code>0x26</code>, load <code>0x28</code>, voltage <code>0x2A</code>, temperature <code>0x2B</code>, lock <code>0x2F</code></td>
+<td>same addresses ✅</td>
+</tr>
+<tr>
+<td>Position scale</td>
+<td>0.29°/unit, 0 … 1023</td>
+<td><strong>0.175°/unit</strong>, travel 100 … 1279</td>
+</tr>
+<tr>
+<td>Defaults</td>
+<td>status return level 2, angle limit 1023 …</td>
+<td>differ (angle limit 3599, return delay 0 …)</td>
+</tr>
+<tr>
+<td>Speed / torque-limit registers</td>
+<td>work</td>
+<td><strong>ignored</strong> ✅</td>
+</tr>
+</tbody>
+</table>
+<p>Generic Dynamixel 1.0 software (Dynamixel SDK, Dynamixel2Arduino, "Dynamixel Wizard") may therefore be able to talk to it at
+117 647 baud — <strong>not tested</strong> ❓. The scale differs, so positions have to be converted. Robotis' public control-table
+documentation for the AX-12 is a useful second reference for the registers in <a href="#ch04">04</a>
+(<a href="https://emanual.robotis.com/docs/en/dxl/ax/ax-12a/">https://emanual.robotis.com/docs/en/dxl/ax/ax-12a/</a>, not fetched during this project).</p>
+<h2 id="ch03-protocols-that-do-not-work-with-this-servo">Protocols that do <strong>not</strong> work with this servo ✅</h2>
+<p>All of these were tried at every baud rate and every ID/address and got <strong>no reply</strong> — don't waste time on them:</p>
+<table>
+<thead>
+<tr>
+<th>Protocol</th>
+<th>Frame</th>
+<th>Why it was a candidate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KPOWER <strong>KPCD</strong> (CDBUS/CDNET, <code>src dst len payload crc16</code>)</td>
+<td>binary, CRC-16/MODBUS</td>
+<td>KPOWER's own published bus protocol</td>
+</tr>
+<tr>
+<td><strong>DS v4.01</strong> two-wire UART-TTL servos (replies start <code>FF F5</code>)</td>
+<td><code>FF FF ID LEN INST …</code></td>
+<td>its ping request is byte-identical to ours, but its replies are different and this servo answers <code>FF FF</code></td>
+</tr>
+<tr>
+<td>LX-16A / Hiwonder</td>
+<td><code>55 55 ID LEN CMD … CHK</code></td>
+<td>very common</td>
+</tr>
+<tr>
+<td>Dynamixel <strong>2.0</strong></td>
+<td><code>FF FF FD 00 ID …</code> CRC-16</td>
+<td>successor of 1.0</td>
+</tr>
+<tr>
+<td>Modbus RTU</td>
+<td>slave, function 3</td>
+<td>industrial servos</td>
+</tr>
+<tr>
+<td>FashionStar UART</td>
+<td><code>12 4C …</code></td>
+<td>similar price class</td>
+</tr>
+<tr>
+<td>ASCII <code>#000P1500T1000!</code> style</td>
+<td>text</td>
+<td>generic hobby bus servos</td>
+</tr>
+</tbody>
+</table>
+<p>(Script: <code>tools/probe.py</code>.) See <a href="#ch10">10</a> for the whole story.</p></section><section class="chapter" id="sec04"><h1 id="ch04">04 · Register map and calibration</h1>
+<p>The servo has a <strong>control table</strong> of one-byte addresses. Read it with READ (<code>addr, count</code>), change it with WRITE.
+16-bit registers are <strong>little-endian</strong>. Dumped from a real unit on 2026-12-02 (<code>python python/kservo.py dump 1</code>).
+The layout is <strong>AX-12-compatible for <code>0x00 – 0x2F</code></strong> 🔶 (<a href="#ch03">03</a>).</p>
+<p>Marks: ✅ verified by reading <strong>and</strong> by writing/behaviour · 🔶 inferred · ❓ unknown.</p>
+<h2 id="ch04-control-table">Control table</h2>
+<table>
+<thead>
+<tr>
+<th>Addr</th>
+<th>Bytes</th>
+<th>Name</th>
+<th>Value found</th>
+<th>Access</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td>2</td>
+<td><strong>Model number</strong></td>
+<td><strong>12</strong></td>
+<td>read</td>
+<td>✅ read. 12 is the AX-12 number</td>
+</tr>
+<tr>
+<td><code>0x02</code></td>
+<td>1</td>
+<td><strong>Firmware version</strong></td>
+<td><strong>24</strong> (<code>0x18</code>)</td>
+<td>read</td>
+<td>✅ read (the same <code>18</code> is the first telemetry byte of every WRITE reply)</td>
+</tr>
+<tr>
+<td><code>0x03</code></td>
+<td>1</td>
+<td><strong>ID</strong></td>
+<td><strong>1</strong></td>
+<td>R/W</td>
+<td>✅ writing needs <strong>lock = 0</strong> first; takes effect immediately; IDs 2, 100, 250 tested. Persistence over a power cycle ❓</td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td>1</td>
+<td><strong>Baud rate</strong></td>
+<td><strong>16</strong></td>
+<td>read</td>
+<td>✅ value; 🔶 formula <code>2 000 000 / (N + 1)</code> = 117 647. <strong>Writing was never tested</strong> — a wrong value can make the servo unreachable</td>
+</tr>
+<tr>
+<td><code>0x05</code></td>
+<td>1</td>
+<td>Return delay</td>
+<td>0</td>
+<td>R/W</td>
+<td>✅ value, writing the same value accepted; effect ❓</td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td>2</td>
+<td>CW angle limit</td>
+<td>0</td>
+<td>❓</td>
+<td>✅ value; no visible effect on the travel</td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td>2</td>
+<td>CCW angle limit</td>
+<td><strong>3599</strong> (<code>0E 0F</code>)</td>
+<td>❓</td>
+<td>✅ value; the real travel (100 … 1279) is <strong>not</strong> caused by it</td>
+</tr>
+<tr>
+<td><code>0x0B</code></td>
+<td>1</td>
+<td>Temperature limit</td>
+<td>75</td>
+<td>❓</td>
+<td>🔶 °C (AX-12 convention)</td>
+</tr>
+<tr>
+<td><code>0x0C</code> / <code>0x0D</code></td>
+<td>1 / 1</td>
+<td>Voltage limits</td>
+<td><strong>65</strong> / <strong>33</strong></td>
+<td>❓</td>
+<td>🔶 look like a 6.5 V and a 3.3 V bound, order unconfirmed</td>
+</tr>
+<tr>
+<td><code>0x0E</code></td>
+<td>2</td>
+<td>Max torque</td>
+<td>1023</td>
+<td>❓</td>
+<td>🔶</td>
+</tr>
+<tr>
+<td><code>0x10 – 0x13</code></td>
+<td>4</td>
+<td>unknown</td>
+<td>40, 20, 1, 2</td>
+<td>❓</td>
+<td>❓ (region differs from the AX-12)</td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td>1</td>
+<td><strong>Torque enable</strong></td>
+<td><strong>0</strong> at power-up</td>
+<td>R/W</td>
+<td>✅ 1 = motor drive on, 0 = horn free. Writing a goal also turns it on</td>
+</tr>
+<tr>
+<td><code>0x19</code></td>
+<td>1</td>
+<td>(LED in AX-12)</td>
+<td>0</td>
+<td>❓</td>
+<td>❓</td>
+</tr>
+<tr>
+<td><code>0x1A – 0x1D</code></td>
+<td>4</td>
+<td>(compliance margin/slope in AX-12)</td>
+<td>12, 12, 30, 30</td>
+<td>❓</td>
+<td>❓</td>
+</tr>
+<tr>
+<td><code>0x1E</code></td>
+<td>2</td>
+<td><strong>Goal position</strong></td>
+<td>= position at power-up</td>
+<td>R/W</td>
+<td>✅ clamped by the sensor range, see below. <strong>A write re-arms the 10 s torque timer</strong></td>
+</tr>
+<tr>
+<td><code>0x20</code></td>
+<td>2</td>
+<td>Moving speed</td>
+<td>0</td>
+<td><strong>ignored</strong></td>
+<td>✅ writes (30 … 1023) read back 0 and change nothing</td>
+</tr>
+<tr>
+<td><code>0x22</code></td>
+<td>2</td>
+<td>Torque limit</td>
+<td>1023</td>
+<td><strong>ignored</strong></td>
+<td>✅ writes (250) read back 1023 and change nothing</td>
+</tr>
+<tr>
+<td><code>0x24</code></td>
+<td>2</td>
+<td><strong>Present position</strong></td>
+<td>—</td>
+<td>read</td>
+<td>✅ 0.175° per unit, see calibration</td>
+</tr>
+<tr>
+<td><code>0x26</code></td>
+<td>2</td>
+<td>Present speed</td>
+<td>0 at rest; up to ~200 while moving</td>
+<td>read</td>
+<td>✅ rises and falls with the motion (e.g. 9, 19, 58, 195, 136, 107, 97, 78, 19, 0); units ❓</td>
+</tr>
+<tr>
+<td><code>0x28</code></td>
+<td>2</td>
+<td>Present load</td>
+<td>0 … 2 at rest; 40 … 80 slow moves; up to ≈ 1500 at a hard start</td>
+<td>read</td>
+<td>✅ probably <strong>mA</strong> ❓</td>
+</tr>
+<tr>
+<td><code>0x2A</code></td>
+<td>1</td>
+<td><strong>Present voltage</strong></td>
+<td>46 … 47 on USB</td>
+<td>read</td>
+<td>✅ × 0.1 V (the servo sees the supply <em>after</em> its input diode)</td>
+</tr>
+<tr>
+<td><code>0x2B</code></td>
+<td>1</td>
+<td><strong>Present temperature</strong></td>
+<td>31 … 37</td>
+<td>read</td>
+<td>✅ °C (room temperature, light use)</td>
+</tr>
+<tr>
+<td><code>0x2C</code></td>
+<td>1</td>
+<td>Registered</td>
+<td>0</td>
+<td>read</td>
+<td>✅ stays 0 even after REG_WRITE (meaning ❓)</td>
+</tr>
+<tr>
+<td><code>0x2E</code></td>
+<td>1</td>
+<td>Moving</td>
+<td>0</td>
+<td>read</td>
+<td>✅ <strong>stays 0 during moves</strong> — not a usable "moving" flag</td>
+</tr>
+<tr>
+<td><code>0x2F</code></td>
+<td>1</td>
+<td><strong>Lock</strong></td>
+<td><strong>1</strong> at power-up</td>
+<td>R/W</td>
+<td>✅ while 1 the <strong>ID register ignores writes</strong> (silently!). 0 unlocks. Probably protects the whole configuration area ❓</td>
+</tr>
+<tr>
+<td><code>0x30 – 0x7F</code></td>
+<td>—</td>
+<td>diagnostics / unknown</td>
+<td>—</td>
+<td>read</td>
+<td>❓ values such as <code>0x33</code>, <code>0x37</code>–<code>0x4E</code> change constantly (raw ADC / internal counters)</td>
+</tr>
+<tr>
+<td><code>0x80 – 0xFF</code></td>
+<td>—</td>
+<td><strong>not a register table</strong></td>
+<td>—</td>
+<td>—</td>
+<td>✅ reading returns stale bytes of the servo's receive buffer</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch04-the-20-byte-status-block-one-read-everything-live">The 20-byte status block (one read, everything live)</h3>
+<p><code>READ 0x18, 20</code> returns:</p>
+<table>
+<thead>
+<tr>
+<th>Byte</th>
+<th>Register</th>
+<th>Byte</th>
+<th>Register</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><code>0x18</code> torque</td>
+<td>12–13</td>
+<td><code>0x24</code> present position</td>
+</tr>
+<tr>
+<td>1</td>
+<td><code>0x19</code></td>
+<td>14–15</td>
+<td><code>0x26</code> present speed</td>
+</tr>
+<tr>
+<td>2–5</td>
+<td><code>0x1A–0x1D</code></td>
+<td>16–17</td>
+<td><code>0x28</code> present load</td>
+</tr>
+<tr>
+<td>6–7</td>
+<td><code>0x1E</code> goal</td>
+<td>18</td>
+<td><code>0x2A</code> voltage × 0.1 V</td>
+</tr>
+<tr>
+<td>8–9</td>
+<td><code>0x20</code></td>
+<td>19</td>
+<td><code>0x2B</code> temperature °C</td>
+</tr>
+<tr>
+<td>10–11</td>
+<td><code>0x22</code></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><code>kservo.py</code> / the Arduino sketch use exactly this block for <code>status</code>.</p>
+<h3 id="ch04-raw-dump-the-tested-unit-right-after-power-up-torque-off">Raw dump (the tested unit right after power-up, torque off)</h3>
+<pre style="font-size:8.0pt"><code>00: 0c 00 18 01 10 00 00 00 0f 0e 00 4b 41 21 ff 03
+10: 28 14 01 02 00 00 00 00 00 00 0c 0c 1e 1e c8 00
+20: 00 00 ff 03 c9 00 09 00 00 00 2f 20 00 00 00 01
+30: 00 00 ff 5c 00 00 00 13 02 d9 06 11 03 03 00 00
+40: 00 00 00 00 00 04 01 b1 09 0f 03 00 00 00 00 80
+50: 06 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+60: 00 00 00 00 00 08 00 00 00 0c 00 0c 68 01 f0 00
+70: 00 00 00 00 00 00 00 be 02 00 00 00 00 ff da 4b
+</code></pre>
+<p>Read it as: model <code>0c 00</code> = 12 · firmware <code>18</code> = 24 · ID <code>01</code> · baud <code>10</code> = 16 · CW limit <code>00 00</code> · CCW limit <code>0f 0e</code> = 3599 ·
+temperature limit <code>4b</code> = 75 · <code>41 21</code> = 65, 33 · max torque <code>ff 03</code> = 1023 · goal <code>c8 00</code> = 200 · torque limit <code>ff 03</code> ·
+position <code>c9 00</code> = 201 · voltage <code>2f</code> = 4.7 V · temperature <code>20</code> = 32 °C · lock <code>01</code>.</p>
+<h2 id="ch04-position-calibration">Position calibration</h2>
+<p>✅ The position register counts in units; the angle was measured with a camera looking along the shaft (an Orbbec Astra RGB
+camera at 10 fps; the highlight on the horn tip was tracked and its arc fitted with a circle, 1.3 px rms). The servo was
+held at six positions up and then back down, 3 s each:</p>
+<table>
+<thead>
+<tr>
+<th>Commanded</th>
+<th>Read back</th>
+<th>Horn angle (median of 17 frames)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>689</td>
+<td>690</td>
+<td>−5.0°</td>
+</tr>
+<tr>
+<td>789</td>
+<td>790</td>
+<td>11.7°</td>
+</tr>
+<tr>
+<td>889</td>
+<td>889</td>
+<td>28.8°</td>
+</tr>
+<tr>
+<td>989</td>
+<td>989</td>
+<td>47.0°</td>
+</tr>
+<tr>
+<td>1089</td>
+<td>1087 / 1090</td>
+<td>64.9° / 65.1°</td>
+</tr>
+<tr>
+<td>down again 989 / 889 / 789 / 689</td>
+<td></td>
+<td>46.9° / 28.9° / 11.7° / −5.1°</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Position register vs measured horn angle" src="images/chart-position-vs-angle.svg" /></p>
+<ul>
+<li><strong>angle = 0.1754 °/unit × position − 126.4</strong>, rms error 0.5°. Up and down runs coincide: no visible backlash/hysteresis.</li>
+<li>360 / 2048 = 0.1758 °/unit is the likely design value (2048 units per turn) 🔶.</li>
+<li>So <strong>50° = 285 units</strong>, 10° = 57 units, 1° = 5.7 units.</li>
+<li>The first camera estimate used 0.1°/unit and was wrong by 75 % — never trust the unit, calibrate it.</li>
+</ul>
+<p><img alt="Tracked horn-tip arc (yellow) and its fitted circle" src="images/calibration-arc-overlay.jpg" /></p>
+<p><img alt="The camera's view of the servo during calibration" src="images/photo-camera-view.jpg" /></p>
+<h3 id="ch04-travel">Travel</h3>
+<p>✅ Measured by slow approach to both ends:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Position</th>
+<th>Angle (from the fit)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lower end</td>
+<td><strong>≈ 100</strong> (goal 75 → servo stops at 99–100)</td>
+<td>−109°</td>
+</tr>
+<tr>
+<td>Upper end</td>
+<td><strong>≈ 1279</strong> (goal up to 1320 → servo stays at 1279–1280)</td>
+<td>+98°</td>
+</tr>
+<tr>
+<td>Total</td>
+<td>1179 units</td>
+<td><strong>≈ 207°</strong></td>
+</tr>
+<tr>
+<td>Middle</td>
+<td>689</td>
+<td>0° (the angle scale used by <code>kservo.py</code>, "degrees from the middle")</td>
+</tr>
+</tbody>
+</table>
+<p>At both ends the motor current stays almost zero (load 2–12) although the goal is far beyond: the servo limits itself
+(electronic end of the sensor range or a soft stop) — it does <strong>not</strong> push against a hard stop 🔶. The seller's text says the
+brass versions have "about 180°" and steel versions "360° without limit": <strong>this unit has ≈ 207°</strong>, so treat the seller's numbers
+as approximate and measure your own (<a href="#ch11">11 → T3</a>).</p>
+<h2 id="ch04-accuracy-and-dynamics">Accuracy and dynamics ✅</h2>
+<ul>
+<li><strong>Steady-state error</strong>: the horn settles <strong>+4 to +5 units (≈ 0.8°)</strong> above the goal when approaching from below
+  (950 → 955, 984 → 988, 1000 → 1004). The position register reflects the <em>actual</em> position, so read it if you care.</li>
+<li><strong>Repeatability</strong>: the end positions of a 50° sweep repeated within ±1–2 units over 500+ cycles.</li>
+<li><strong>Step response</strong> (goal 950 → 1000 at full power on USB 5 V): reaches the goal in ≈ 90 ms, settles at 1004:</li>
+</ul>
+<p><img alt="Step response: position" src="images/chart-step-position.svg" /></p>
+<ul>
+<li>A 30-unit step takes ≈ 85 ms (peak speed register ≈ 195). Steps of <strong>≥ 60–80 units</strong> at full power are <strong>aborted</strong> on
+  a USB supply (<a href="#ch08">08</a>).</li>
+</ul></section><section class="chapter" id="sec05"><h1 id="ch05">05 · IDs and several servos on one RX/TX pair</h1>
+<p>A bus servo is addressed by its <strong>ID</strong>. Because every servo listens to the same wire and <strong>only the one whose ID matches
+answers</strong>, you can control many servos with a single TX/RX pair — if each has its own ID and the wiring is right.</p>
+<h2 id="ch05-the-rules">The rules ✅</h2>
+<ul>
+<li>Every servo leaves the factory with <strong>ID 1</strong> (verified on the tested unit; the same is expected for all of the batch ❓).</li>
+<li><strong>IDs 1 … 250</strong> are valid (2, 5, 100, 200 and 250 were tested; 0 does not answer; 251–253 untested). <strong>254 = broadcast</strong>: write-type commands reach every
+  servo and <strong>nobody answers</strong>.</li>
+<li><strong>Never put two servos with the same ID on one bus</strong> — both answer at once and the replies collide. So brand-new servos must
+  get their IDs <strong>one at a time</strong>, alone on the bus.</li>
+<li>The ID register is <strong>protected by the lock register <code>0x2F</code></strong>: it is <strong>1 after every power-up</strong>, and while it is 1 a write to
+  the ID register is <strong>silently ignored</strong> (the servo even answers "OK"). Write <code>0x2F = 0</code> first. ✅</li>
+<li>A new ID takes effect <strong>immediately</strong> (no restart); the <strong>reply to the ID write still carries the old ID</strong>. ✅</li>
+<li>Whether the new ID <strong>survives a power cycle</strong> is ❓ <strong>not yet verified</strong> — the first thing to test
+  (<a href="#ch11">11 → T2</a>).</li>
+</ul>
+<h2 id="ch05-procedure-give-each-servo-its-own-id">Procedure: give each servo its own ID</h2>
+<p>Wire <strong>one</strong> servo to the adapter/Arduino (<a href="#ch02">02</a>), then:</p>
+<p><strong>Python</strong> (the tool refuses if other servos answer on the bus):</p>
+<pre style="font-size:8.0pt"><code class="language-powershell">python python/kservo.py scan                 # servos found at ID: [1]
+python python/kservo.py set-id 1 2           # ID 1 -&gt; 2 done.
+python python/kservo.py scan                 # servos found at ID: [2]
+</code></pre>
+<p><strong>Arduino</strong> (Serial Monitor):</p>
+<pre style="font-size:8.0pt"><code>scan
+setid 1 2
+scan
+</code></pre>
+<p><strong>Raw bytes</strong> (any terminal that sends hex; the checksums are in the cheat sheet in <a href="#ch03">03</a>):</p>
+<pre style="font-size:7.7pt"><code>FF FF 01 04 03 2F 00 C8      unlock         (lock = 0)
+FF FF 01 04 03 03 02 F2      set ID 1 -&gt; 2  (the reply carries ID 01!)
+FF FF 02 02 01 FA            ping ID 2 -&gt; must answer
+FF FF 02 04 03 2F 01 C6      lock again (optional)       &lt;- checksum for ID 2: ~(02+04+03+2F+01) = C6
+</code></pre>
+<p>Then <strong>label the servo</strong> (tape with the ID), unplug it, and repeat for the next one with the next ID. Suggested numbering:
+1, 2, 3 … in the order of the joints.</p>
+<p>What <code>set-id</code> does internally (<a href="#ch06"><code>Bus.set_id</code></a>): refuse if the new ID already answers → read the lock → write
+<code>0x2F = 0</code> → write the new ID → <strong>ping the new ID</strong> (fails loudly if the write was ignored) → restore the lock.</p>
+<h3 id="ch05-if-you-lose-a-servo">If you lose a servo</h3>
+<ul>
+<li><code>python python/kservo.py scan</code> covers 1 … 250. Nothing found → wrong baud rate or wiring: <a href="#ch08">08</a>, <code>tools/probe.py all</code>.</li>
+<li>Two servos on the same ID → unplug one, change the other.</li>
+<li>You cannot reach a servo at all → connect it alone and run the scan.</li>
+</ul>
+<h2 id="ch05-wiring-several-servos-on-one-rxtx-pair">Wiring several servos on one RX/TX pair</h2>
+<p><strong>(a) host TX and the power: everything in parallel</strong></p>
+<pre style="font-size:8.0pt"><code>   host TX ──┬──────────── yellow (servo 1 RX)
+             ├──────────── yellow (servo 2 RX)         every servo RX on the same host TX line
+             └──────────── yellow (servo N RX)
+
+   +5 V ─────┬──────────── red (servo 1)               supply &gt;= 2 A + 1 A per extra servo,
+   supply    ├──────────── red (servo 2)               thick wires, 470-1000 uF across red/black
+             └──────────── red (servo N)               at every servo
+
+   GND ──────┬──────────── black (servo 1)             supply GND = host GND = every black wire
+             ├──────────── black (servo 2)
+             └──────────── black (servo N)
+</code></pre>
+<p><strong>(b) the servos' TX wires: one diode each, one pull-up</strong></p>
+<pre style="font-size:8.0pt"><code>   Vlogic (3.3 V) ──[ 4.7 kΩ ]──┬── host RX
+                                ├──|&gt;|── white (servo 1 TX)
+                                ├──|&gt;|── white (servo 2 TX)
+                                └──|&gt;|── white (servo N TX)
+
+   |&gt;| = Schottky diode (1N5819, BAT54 ...), bar (cathode) on the SERVO side
+</code></pre>
+<ul>
+<li><strong>The servos' RX (yellow) wires go in parallel to the host TX.</strong> One output driving many high-impedance inputs is fine.</li>
+<li><strong>The servos' TX (white) wires must NOT be tied together directly.</strong> All servos' TX outputs are probably push-pull
+  ❓ (not measurable here with one servo): the one that answers drives the line low while the idle ones drive it high — a
+  short circuit between outputs and a corrupted signal. The <strong>diode network</strong> in (b) makes the shared line "wired-AND":<ul>
+<li>a servo that outputs <strong>low</strong> conducts through its diode and pulls the line down (≈ 0.3 V with a Schottky diode);</li>
+<li>a servo that outputs <strong>high</strong> (or idles) is blocked by its diode; the <strong>pull-up</strong> keeps the line high;</li>
+<li>it works for any number of servos, only the addressed servo talks, and it also <strong>protects a 3.3 V input</strong> from a
+  servo that idles at 4.6 V.</li>
+</ul>
+</li>
+<li><strong>Pull-up voltage</strong> = the lower of <em>your board's logic voltage</em> and <em>the servo's TX idle level</em> (measure it,
+  <a href="#ch02">02</a>). If unknown use <strong>3.3 V</strong>. For a 5 V Arduino take the 3.3 V pin of the board (UNO: 50 mA) —
+  a 5 V pull-up could push current <em>into</em> a servo output that idles at 3.3 V.</li>
+<li><strong>5 V host TX → servos' RX</strong>: use the 1 kΩ / 2 kΩ divider from <a href="#ch02">02</a> once, in front of the parallel connection.</li>
+<li><strong>Power</strong>: a <strong>star</strong> (each servo on its own short pair from a distribution block) or a thick bus with a capacitor at
+  every servo. The voltage drop on thin wires makes the servos at the end of a chain misbehave. Common ground is a must.</li>
+<li><strong>Parts</strong>: one Schottky diode per servo (1N5819 / 1N5817 / BAT54 / SS14), one 4.7 kΩ, optionally 1 kΩ + 2 kΩ.</li>
+<li>❓ <strong>Not yet tried with two real servos</strong> — <a href="#ch11">11 → T4</a> is the test. If you try it,
+  start with the servos <strong>unpowered motors-wise</strong> (just scan), then move one at a time.</li>
+</ul>
+<h3 id="ch05-how-many-servos">How many servos?</h3>
+<p>IDs go to 250. The practical limits are electrical, not protocol: supply current (each servo can pull ≈ 1–1.5 A at start and
+more when stalled — <a href="#ch02">02</a>), voltage drop in the wiring, and the capacitance of a long TX diode
+network. Plan for <strong>8–16 servos per supply branch</strong> and test as you grow ❓. The <code>scan</code> of 250 IDs takes ≈ 1 s in Python, ≈ 3 s on the Arduino.</p>
+<h2 id="ch05-moving-many-servos-together">Moving many servos together</h2>
+<h3 id="ch05-sync_write-one-packet-many-servos">SYNC_WRITE — one packet, many servos ✅</h3>
+<pre style="font-size:8.0pt"><code class="language-powershell">python python/kservo.py sync 1=500 2=900 3=700
+</code></pre>
+<pre style="font-size:8.0pt"><code>FF FF FE LEN 83 1E 02  01 F4 01   02 84 03   03 BC 02  CHK        LEN = 3 × N + 4
+</code></pre>
+<p>Each servo takes <strong>its own</strong> <code>[ID lo hi]</code> entry; nobody answers. Verified with a two-entry list (the servo with ID 1 took its
+entry, ID 2 was absent). Up to ≈ 80 servos fit in one packet (<code>LEN</code> is one byte). In Python: <code>bus.sync_goto({1: 500, 2: 900})</code>;
+Arduino: <code>sync 1 500 2 900</code>.</p>
+<h3 id="ch05-reg_write-action-prepare-then-start-together">REG_WRITE + ACTION — "prepare, then start together" ✅</h3>
+<p><code>reg_goto(id, pos)</code> for each servo (stored, nothing moves), then <code>action()</code> (broadcast <code>FF FF FE 02 05 FA</code>): all stored goals
+start at the same time. Verified: after <code>REG_WRITE</code> the goal register stayed unchanged; after <code>ACTION</code> it took the new value.</p>
+<h3 id="ch05-smooth-multi-servo-motion">Smooth multi-servo motion</h3>
+<p>The servo has <strong>no speed setting</strong> (<a href="#ch03">03</a>), so a big jump runs at full power. Move all servos together in
+small steps: compute intermediate goals for every servo and send one <code>sync_goto</code> every 40 ms (<code>examples/02_sweep_demo.py</code>
+does this). On a USB-powered test setup keep each step ≤ 40 units (7°).</p>
+<h3 id="ch05-keep-alive">Keep-alive ⚠️</h3>
+<p>Every servo drops torque ≈ 10 s after <strong>its</strong> last executed WRITE (<a href="#ch03">03</a>). Verified ✅:
+a <strong>broadcast WRITE</strong> and a <strong>SYNC_WRITE that contains the servo's ID</strong> both keep it alive (14 s test); a SYNC_WRITE that lists
+<strong>only other IDs</strong>, a stored REG_WRITE without ACTION, reads and pings do <strong>not</strong>. So: to hold a pose, re-send a <code>sync_goto</code>
+that <strong>includes every held servo</strong> every <strong>3–5 s</strong> (the Arduino sketch re-sends each held goal individually every 3 s).</p>
+<h2 id="ch05-multi-servo-problems-and-what-they-look-like">Multi-servo problems and what they look like</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Garbled replies, random timeouts, only when two particular servos are connected</td>
+<td><strong>same ID</strong> on both</td>
+</tr>
+<tr>
+<td>Everything works with one servo, fails when a second one is wired</td>
+<td>TX lines tied directly (no diode network), or the second servo's ground/power missing</td>
+</tr>
+<tr>
+<td>Servos at the end of the cable twitch or reset when another moves</td>
+<td>supply voltage drop: thicker wires, capacitors, separate supply branch</td>
+</tr>
+<tr>
+<td>One servo does not answer to scan</td>
+<td>its ID is not what you think: scan 1–250 with only that servo connected</td>
+</tr>
+<tr>
+<td>A moved servo relaxes after ≈ 10 s</td>
+<td>no keep-alive write</td>
+</tr>
+<tr>
+<td>Scan finds all, but commands to one servo fail only sometimes</td>
+<td>long/loose wiring; noise; reduce length, add pull-up, twist signal with ground</td>
+</tr>
+</tbody>
+</table></section><section class="chapter" id="sec06"><h1 id="ch06">06 · Python: <code>kservo.py</code></h1>
+<p><code>python/kservo.py</code> is one file: a <strong>library</strong> (<code>Bus</code> class) and a <strong>command line tool</strong>. Needs Python 3.8+ and
+<code>pip install pyserial</code>. Tested on Windows 11 with a CH340 adapter and Python 3.12; it should work unchanged on Linux and
+macOS (<code>--port /dev/ttyUSB0</code>) ❓ untested there.</p>
+<h2 id="ch06-command-line">Command line</h2>
+<pre style="font-size:8.0pt"><code class="language-powershell">python python/kservo.py [--port COM3] [--baud 117647] &lt;command&gt; ...
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ports</code></td>
+<td>list serial ports (<code>COM3  1A86:7523  USB-SERIAL CH340</code>)</td>
+</tr>
+<tr>
+<td><code>scan [--first 1 --last 250]</code></td>
+<td>find servos and print their live status (≈ 1 s for 1…250)</td>
+</tr>
+<tr>
+<td><code>info [ID]</code></td>
+<td>model, firmware, ID, baud register, limits, lock, live status</td>
+</tr>
+<tr>
+<td><code>dump [ID]</code></td>
+<td>hex dump of registers <code>0x00 – 0x5F</code></td>
+</tr>
+<tr>
+<td><code>move ID VALUE [--deg] [--release]</code></td>
+<td><strong>smooth</strong> move to a position (or degrees from the middle with <code>--deg</code>); <code>--release</code> = torque off afterwards</td>
+</tr>
+<tr>
+<td><code>torque ID on\|off</code></td>
+<td>torque on / off</td>
+</tr>
+<tr>
+<td><code>sweep [ID] [--span 50] [--center N] [--cycles N]</code></td>
+<td>swing back and forth until Ctrl-C or until a file named <code>python/STOP</code> appears; releases the servo on exit</td>
+</tr>
+<tr>
+<td><code>set-id OLD NEW [--force]</code></td>
+<td>change an ID (unlock → write → verify → relock); refuses a taken ID and, for <code>OLD = 1</code>, refuses if other servos answer</td>
+</tr>
+<tr>
+<td><code>sync ID=POS ID=POS …</code></td>
+<td>move several servos at once with one SYNC_WRITE</td>
+</tr>
+<tr>
+<td><code>selftest</code></td>
+<td>offline checks against bytes captured from the real servo (no hardware)</td>
+</tr>
+</tbody>
+</table>
+<p>Examples (real output):</p>
+<pre style="font-size:8.0pt"><code>&gt; python python/kservo.py scan
+servos found at ID: [1]
+  ID   1  pos  799 ( +19.3 deg)  4.6 V  32 C  torque off
+
+&gt; python python/kservo.py move 1 -30 --deg
+moved to 519 (target 518)
+
+&gt; python python/kservo.py info 7
+error: no reply from ID 7 (wrong ID/baud, wiring, power?)        (exit code 1)
+</code></pre>
+<p><code>--port</code> is optional when exactly one serial port exists (a CH340 is preferred if there are several).</p>
+<h2 id="ch06-library">Library</h2>
+<pre style="font-size:5.8pt"><code class="language-python">from kservo import Bus, deg_to_pos
+
+with Bus(&quot;COM3&quot;) as bus:                    # Bus() picks the CH340 automatically
+    print(bus.scan())                       # [1]
+    print(bus.status(1))                    # {'torque': 0, 'goal': 799, 'pos': 799, 'deg': 19.3, 'load': 2, 'volt': 4.6, 'temp': 32}
+    bus.move(1, deg_to_pos(-40))            # smooth move to -40 degrees from the middle
+    bus.hold(1, deg_to_pos(-40), 5)         # keep torque on for 5 s (re-sends the goal every 0.5 s)
+    bus.release(1)                          # hold the current position, then torque off
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Bus(port=None, baud=117647, timeout=0.03, retries=2)</code></td>
+<td>open the port (8N1)</td>
+</tr>
+<tr>
+<td><code>ping(id)</code> · <code>scan(first=1, last=250, batch=16, wait=0.03)</code></td>
+<td>presence · all IDs that answer (≈ 1 s for 1…250)</td>
+</tr>
+<tr>
+<td><code>read(id, addr, n)</code> → <code>bytes</code></td>
+<td>READ; raises <code>ServoError</code> on no reply <strong>or a rejected (empty) reply</strong></td>
+</tr>
+<tr>
+<td><code>write(id, addr, data)</code> → 5 telemetry bytes</td>
+<td>WRITE; a reply does <strong>not</strong> prove it was executed — read back</td>
+</tr>
+<tr>
+<td><code>u16(id, addr)</code> · <code>position(id)</code> · <code>status(id)</code></td>
+<td><code>status</code> = one 20-byte read → <code>torque, goal, pos, deg, load, volt, temp</code></td>
+</tr>
+<tr>
+<td><code>torque(id, on)</code></td>
+<td>torque register</td>
+</tr>
+<tr>
+<td><code>goto(id, pos)</code></td>
+<td><strong>raw jump</strong> to a goal (full power; torque switches on). Clamped to 100…1279</td>
+</tr>
+<tr>
+<td><code>move(id, pos, step=12, dt=0.04)</code></td>
+<td><strong>smooth</strong> move: hold, then walk the goal in 12-unit steps (≈ 47°/s); returns the final position</td>
+</tr>
+<tr>
+<td><code>hold(id, pos, seconds, every=0.5)</code></td>
+<td>keep a pose (the 10 s torque timer needs writes)</td>
+</tr>
+<tr>
+<td><code>release(id)</code></td>
+<td>hold the current position, torque off</td>
+</tr>
+<tr>
+<td><code>sync_goto({id: pos, …})</code></td>
+<td>SYNC_WRITE, no reply</td>
+</tr>
+<tr>
+<td><code>reg_goto(id, pos)</code> + <code>action()</code></td>
+<td>prepare goals, then start them together</td>
+</tr>
+<tr>
+<td><code>set_id(old, new)</code></td>
+<td>change an ID safely</td>
+</tr>
+<tr>
+<td><code>pos_to_deg(pos)</code> · <code>deg_to_pos(deg)</code></td>
+<td>0° = middle of the travel (position 689), 0.1754°/unit</td>
+</tr>
+<tr>
+<td><code>packet(id, inst, params)</code> · <code>checksum(bytes)</code></td>
+<td>build raw frames</td>
+</tr>
+</tbody>
+</table>
+<p>Design choices worth knowing:</p>
+<ul>
+<li><strong><code>move()</code> ramps</strong>, <code>goto()</code> does not. The servo has no speed setting and a big jump collapses a weak supply
+  (<a href="#ch08">08</a>). Use <code>goto()</code> only for small corrections or when you have a stiff supply.</li>
+<li>Goals are clamped to <code>POS_MIN … POS_MAX</code> (100 … 1279, constants at the top); change them if your variant differs.</li>
+<li>Replies from other IDs are ignored; corrupted replies are skipped (resync on the next <code>FF FF</code>), requests are retried twice.</li>
+<li><code>scan()</code> sends pings in bursts of 16 and then listens for <code>wait</code> seconds — a slow adapter (FTDI with its default 16 ms latency
+  timer) may need <code>scan(wait=0.05)</code>. Single requests use a 30 ms reply timeout and are retried twice.</li>
+</ul>
+<h2 id="ch06-examples-pythonexamples">Examples (<code>python/examples/</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>00_minimal_no_library.py</code></td>
+<td>the whole protocol in 12 lines of pyserial</td>
+</tr>
+<tr>
+<td><code>01_scan_and_status.py</code></td>
+<td>find servos and print their status</td>
+</tr>
+<tr>
+<td><code>02_sweep_demo.py</code></td>
+<td>move <strong>all</strong> servos on the bus ±25° together (SYNC_WRITE in small steps), Ctrl-C releases</td>
+</tr>
+<tr>
+<td><code>03_assign_id.py</code></td>
+<td>give a brand-new servo its ID, with all the safety checks</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch06-without-the-library-any-language">Without the library (any language)</h2>
+<pre style="font-size:8.0pt"><code class="language-python">import serial
+def pkt(i, inst, p=b&quot;&quot;):
+    body = bytes([i, len(p) + 2, inst]) + p
+    return b&quot;\xff\xff&quot; + body + bytes([~sum(body) &amp; 0xFF])
+
+s = serial.Serial(&quot;COM3&quot;, 117647, timeout=0.05)
+s.write(pkt(1, 2, bytes([0x24, 2])))          # READ 2 bytes at 0x24 (present position)
+r = s.read(8)                                   # FF FF 01 04 00 lo hi CHK
+print(&quot;position&quot;, r[5] | r[6] &lt;&lt; 8)
+s.write(pkt(1, 3, bytes([0x1E, 0xB1, 0x02])))   # goal 689; torque switches on by itself
+</code></pre>
+<p>The algorithm for any language: <strong>build</strong> <code>FF FF ID LEN INST … CHK</code>, <strong>write</strong> it, <strong>read</strong> until a packet with a valid checksum
+from your ID arrives (or a timeout of 20 ms), <strong>check the length</strong> of the data you asked for, <strong>retry</strong> twice, and <strong>never
+assume</strong> a write worked — read it back.</p>
+<h2 id="ch06-pitfalls">Pitfalls</h2>
+<ul>
+<li><em>Access denied / port busy</em>: another program (PuTTY, Arduino Serial Monitor, a second Python) has the COM port open.
+  Only one program can.</li>
+<li>The COM number changes when the adapter is plugged into another USB port; <code>ports</code> shows it.</li>
+<li>A script that ends or crashes leaves the servo with torque on for ≈ 10 s, then it lets go by itself.</li>
+<li>Windows PowerShell 5.1 mangles double quotes inside inline <code>python -c "…"</code> commands; put code in a file.</li>
+</ul></section><section class="chapter" id="sec07"><h1 id="ch07">07 · Arduino (any board)</h1>
+<p><code>arduino/KServoBus/KServoBus.ino</code> + <code>KServoProto.h</code> talk to one or many servos from <strong>any Arduino-compatible board</strong> and give you a
+Serial-Monitor console (<code>scan</code>, <code>move</code>, <code>setid</code>, <code>sweep</code> …). The protocol code is in <code>KServoProto.h</code>, which has <strong>no Arduino
+dependencies</strong> and is unit-tested on a PC against bytes captured from the real servo.</p>
+<blockquote>
+<p><strong>Status</strong>: compile-tested for UNO, Nano, Mega 2560, Leonardo and ESP32; protocol code tested on a PC ✅.
+<strong>Not yet run on real Arduino hardware</strong> ❓ — please report your result (<a href="#ch11">11 → T9</a>).</p>
+</blockquote>
+<h2 id="ch07-which-serial-port-does-it-use">Which serial port does it use?</h2>
+<p>The servo needs a UART at 117 647 baud. The sketch picks one automatically:</p>
+<table>
+<thead>
+<tr>
+<th>Board family</th>
+<th>Servo port</th>
+<th>Servo <strong>white</strong> wire → board RX</th>
+<th>Servo <strong>yellow</strong> wire ← board TX</th>
+<th>Compile-tested</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>UNO, Nano, Pro Mini (ATmega328P)</strong> — one UART, used by USB</td>
+<td><code>SoftwareSerial</code></td>
+<td><strong>D10</strong></td>
+<td><strong>D11</strong></td>
+<td>✅ UNO, Nano</td>
+</tr>
+<tr>
+<td><strong>Mega 2560</strong></td>
+<td><code>Serial1</code></td>
+<td><strong>19</strong> (RX1)</td>
+<td><strong>18</strong> (TX1)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Leonardo, Micro (ATmega32U4)</strong></td>
+<td><code>Serial1</code></td>
+<td><strong>0</strong> (RX)</td>
+<td><strong>1</strong> (TX)</td>
+<td>✅ Leonardo</td>
+</tr>
+<tr>
+<td><strong>ESP32</strong></td>
+<td><code>Serial1</code> remapped</td>
+<td><strong>GPIO16</strong></td>
+<td><strong>GPIO17</strong></td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Raspberry Pi <strong>Pico / RP2040</strong> (arduino-pico)</td>
+<td><code>Serial1</code> = UART0</td>
+<td>GP1</td>
+<td>GP0</td>
+<td>❓ not compiled</td>
+</tr>
+<tr>
+<td><strong>SAMD21</strong> (Zero, MKR)</td>
+<td><code>Serial1</code></td>
+<td>Zero: D0 · MKR: D13</td>
+<td>Zero: D1 · MKR: D14</td>
+<td>❓</td>
+</tr>
+<tr>
+<td><strong>STM32</strong> (Blue Pill, STM32duino)</td>
+<td><code>Serial1</code></td>
+<td>PA10</td>
+<td>PA9</td>
+<td>❓</td>
+</tr>
+<tr>
+<td><strong>Teensy</strong></td>
+<td><code>Serial1</code></td>
+<td>pin 0</td>
+<td>pin 1</td>
+<td>❓</td>
+</tr>
+</tbody>
+</table>
+<p>(Typical default pins; check your board's pinout. Change the pins with <code>SERVO_RX_PIN</code>, <code>SERVO_TX_PIN</code>, <code>ESP32_RX_PIN</code>,
+<code>ESP32_TX_PIN</code> at the top of the sketch. The USB console always uses <code>Serial</code> at 115 200 baud.)</p>
+<p><strong>Why not the UNO's pins 0/1?</strong> They belong to the USB-serial chip; the Serial Monitor and the sketch upload would collide with the
+servo. <code>SoftwareSerial</code> on D10/D11 keeps both worlds apart. <strong>Caveat</strong> ❓: SoftwareSerial at 115 200 baud on a 16 MHz AVR is at the
+edge of what it can do; if you see timeouts on a UNO/Nano use a Mega/Leonardo/ESP32, or move the servo to the hardware UART
+and give up the console.</p>
+<h2 id="ch07-wiring">Wiring</h2>
+<ul>
+<li><strong>Common ground</strong> between board, servo and supply. <strong>Servo power from its own 5 V supply</strong> (≥ 2 A), 470–1000 µF at the servo
+  (<a href="#ch02">02</a>). <strong>Never</strong> from the Arduino's 5 V pin.</li>
+<li><strong>5 V boards</strong> (UNO/Nano/Mega/Leonardo): <strong>1 kΩ + 2 kΩ divider</strong> between the board's TX and the yellow wire (see
+  <a href="#ch02">02</a>); the white wire may go straight to RX.</li>
+<li><strong>3.3 V boards</strong> (ESP32, RP2040 …): direct; measure the white wire's idle voltage first (<a href="#ch11">11 → T1</a>).</li>
+</ul>
+<pre style="font-size:8.0pt"><code>   UNO / Nano                                     servo
+   D11 (TX) ----[ 1 kΩ ]----+------------------- yellow
+                            |
+                         [ 2 kΩ ]
+                            |
+   GND ---------------------+--------------+---- black ---- supply GND
+   D10 (RX) &lt;---------------------------------- white
+                                      supply +5 V ---- red      (470-1000 µF across red/black)
+</code></pre>
+<h2 id="ch07-upload-and-use">Upload and use</h2>
+<ol>
+<li>Install the Arduino IDE 2.x (or <code>arduino-cli</code>). Open <code>arduino/KServoBus/KServoBus.ino</code> — keep the folder name, it contains <code>KServoProto.h</code>.</li>
+<li>Select your board and port, <strong>Upload</strong>.</li>
+<li>Open the Serial Monitor: <strong>115200 baud</strong>, line ending <strong>Newline</strong> (or "Both NL &amp; CR").</li>
+<li>Type commands:</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>help</code></td>
+<td>list the commands</td>
+</tr>
+<tr>
+<td><code>scan [first last]</code></td>
+<td>ping IDs (default 1 … 250, ≈ 3 s), print the status of every servo found</td>
+</tr>
+<tr>
+<td><code>ping ID</code> · <code>status ID</code> · <code>pos ID</code></td>
+<td>presence · live status (torque, goal, position and degrees, load, volts, °C)</td>
+</tr>
+<tr>
+<td><code>move ID POS</code></td>
+<td><strong>smooth</strong> move to POS (100 … 1279) and keep holding (goal re-sent every 3 s)</td>
+</tr>
+<tr>
+<td><code>deg ID DEG</code></td>
+<td>smooth move to DEG degrees from the middle (about −100 … +100)</td>
+</tr>
+<tr>
+<td><code>torque ID 0\|1</code> · <code>release ID</code></td>
+<td>torque off/on · hold the current position and torque off</td>
+</tr>
+<tr>
+<td><code>setid OLD NEW</code></td>
+<td>change an ID (unlock → write → ping the new ID → relock). <strong>Connect ONE servo when OLD = 1</strong></td>
+</tr>
+<tr>
+<td><code>sync ID POS [ID POS …]</code></td>
+<td>move several servos at once (SYNC_WRITE, up to 10)</td>
+</tr>
+<tr>
+<td><code>sweep ID [span_deg]</code></td>
+<td>swing back and forth (default 50°), any character stops and releases</td>
+</tr>
+</tbody>
+</table>
+<p>A session:</p>
+<pre style="font-size:8.0pt"><code>&gt; scan
+ID 1  torque off  goal 799  pos 799 (19.3 deg)  load 0  4.6 V  32 C
+1 servo(s) found
+&gt; deg 1 -40
+ok
+&gt; setid 1 2
+ID changed (power-cycle persistence: see docs/05)
+&gt; sync 1 500 2 900
+sent
+</code></pre>
+<h2 id="ch07-using-the-protocol-in-your-own-sketch">Using the protocol in your own sketch</h2>
+<p>Copy <code>KServoProto.h</code> next to your sketch and <code>#include "KServoProto.h"</code>. It provides:</p>
+<pre style="font-size:6.5pt"><code class="language-cpp">kservo::build(out, id, inst, params, n)              // -&gt; frame length; out needs n + 6 bytes
+kservo::buildSyncGoals(out, ids, goals, count)       // SYNC_WRITE of the goal register (&lt;= 10 servos)
+kservo::checksum(p, n)                               // ~sum, p points at the ID byte
+kservo::Parser parser; kservo::Reply reply;          // parser.feed(byte, reply) is true when a valid reply is complete
+kservo::clampPos(pos)                                // limits a goal to 100 ... 1279
+</code></pre>
+<p>and the sketch shows the rest: <code>xfer()</code> (send, wait up to 12 ms, parse, retry), <code>readReg()</code>, <code>writeReg()</code>, <code>setGoal()</code>,
+<code>setTorque()</code>, <code>setId()</code>, <code>smoothMove()</code>. Remember:</p>
+<ul>
+<li><strong>ramp</strong> your goals (≤ 12 units per 40 ms) unless the supply is stiff;</li>
+<li><strong>re-send</strong> goals every few seconds (10 s torque timer);</li>
+<li><strong>read back</strong> anything important — a reply does not prove a write was executed (<a href="#ch03">03</a>).</li>
+</ul>
+<h2 id="ch07-resource-use-from-the-compile-check">Resource use (from the compile check)</h2>
+<table>
+<thead>
+<tr>
+<th>Board</th>
+<th>RAM</th>
+<th>Flash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UNO / Nano</td>
+<td>589 B of 2 KB (28.8 %)</td>
+<td>10 894 B (33.8 % of 32 KB)</td>
+</tr>
+<tr>
+<td>Mega 2560</td>
+<td>629 B of 8 KB</td>
+<td>9 830 B</td>
+</tr>
+<tr>
+<td>Leonardo</td>
+<td>612 B of 2.5 KB</td>
+<td>12 142 B</td>
+</tr>
+<tr>
+<td>ESP32</td>
+<td>23 424 B of 320 KB</td>
+<td>289 945 B</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch07-tests-you-can-run">Tests you can run</h2>
+<pre style="font-size:6.7pt"><code class="language-powershell"># 1. protocol code on the PC, against real servo bytes (any C++ compiler; or: pip install ziglang)
+g++ -std=c++11 -I arduino/KServoBus tests/host_test.cpp -o host_test &amp;&amp; ./host_test      # -&gt; all host tests passed
+python -m ziglang c++ -std=c++11 -I arduino\KServoBus tests\host_test.cpp -o host_test.exe
+
+# 2. compile for several boards without hardware
+pip install platformio
+pio run -d tools/pio                 # uno, nano, mega, leonardo, esp32 (downloads toolchains once)
+</code></pre>
+<p><code>tests/host_test.cpp</code> checks the frames (<code>PING</code>, <code>READ</code>, <code>ACTION</code>, two <code>SYNC_WRITE</code> frames), the parser (split packets, garbage
+in front, corrupt checksum, back-to-back packets, implausible lengths, the 34-byte maximum reply) with byte sequences captured
+from the real servo.</p></section><section class="chapter" id="sec08"><h1 id="ch08">08 · Diagnosis and troubleshooting</h1>
+<h2 id="ch08-five-minute-checklist">Five-minute checklist</h2>
+<ol>
+<li><strong>Power</strong>: servo powered with <strong>5 V</strong>, <strong>ground shared</strong> with the adapter/Arduino? (Measure red-black with a multimeter: ≥ 4.5 V while idle.)</li>
+<li><strong>TX/RX crossed</strong>: servo <strong>white → your RX</strong>, servo <strong>yellow ← your TX</strong>.</li>
+<li><strong>Contacts</strong>: re-seat every connector. The small dupont sockets on the servo's plug are a <strong>loose fit</strong> — the servo on the author's
+   bench was silent on day 1 and answered the moment it was re-plugged ✅.</li>
+<li><strong>Baud 117 647 or 115 200, 8N1</strong> (nothing else works), <strong>one program</strong> on the COM port (close PuTTY / Serial Monitor).</li>
+<li><strong>Binary protocol</strong>: typing text in a terminal never gets an answer (<a href="#ch09">09</a>). Use <code>kservo.py scan</code> or the Arduino console.</li>
+</ol>
+<p>If that does not help, run the auto-detector (read-only, moves nothing):</p>
+<pre style="font-size:7.2pt"><code class="language-powershell">python tools/probe.py all     # ~2.5 min: every protocol x baud x ID; prints WORKING APPROACH or a checklist
+python tools/probe.py loop    # adapter self-test: jumper TXD to RXD first -&gt; LOOPBACK OK
+</code></pre>
+<h2 id="ch08-decision-tree-nothing-answers">Decision tree: "nothing answers"</h2>
+<pre style="font-size:8.0pt"><code>scan finds nothing
+ │
+ ├─ 1. python tools/probe.py loop        (jumper the adapter's TXD to its RXD first)
+ │       LOOPBACK FAIL ─► adapter / driver / wrong COM port / port busy: fix that first
+ │       LOOPBACK OK   ─► next
+ │
+ ├─ 2. is there 5 V (&gt;= 4.5 V) between the servo's red and black wires?
+ │       no  ─► power: supply, polarity, broken wire, common ground
+ │       yes ─► next
+ │
+ ├─ 3. swap the white and yellow wires and scan again
+ │       answers ─► TX/RX were not crossed
+ │       silent  ─► next
+ │
+ ├─ 4. re-seat or solder the four connections, wiggle test
+ │       answers ─► contact problem (the day-1 failure)
+ │       silent  ─► next
+ │
+ ├─ 5. python tools/probe.py all
+ │       WORKING APPROACH ─► baud / ID / protocol differs: use what it printed
+ │       all silent       ─► next
+ │
+ └─ 6. other jumper position, a second adapter, a second servo
+         still nothing ─► suspect the servo (end of this page)
+</code></pre>
+<h2 id="ch08-symptom-table">Symptom table</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Probable cause</th>
+<th>How to check</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error: no reply from ID n</code></td>
+<td>wrong ID, no power, wiring, baud</td>
+<td><code>scan</code>; measure 5 V</td>
+<td>decision tree above</td>
+</tr>
+<tr>
+<td><code>scan</code> finds the servo, <code>move</code> does nothing</td>
+<td>torque off and the goal never written; or the goal is outside 100…1279</td>
+<td><code>status</code>: <code>torque 0</code>?</td>
+<td><code>move</code> writes the goal, which switches torque on; keep the goal inside the travel</td>
+</tr>
+<tr>
+<td>Moves a little, then <strong>goes back / stops halfway / torque off</strong></td>
+<td>step too big for the supply — see the next section</td>
+<td>watch <code>volt</code> in <code>status</code>; use <code>move</code> instead of <code>goto</code></td>
+<td>separate 5 V supply + capacitor; smaller steps</td>
+</tr>
+<tr>
+<td>Holds for a few seconds, then <strong>relaxes</strong></td>
+<td><strong>10 s torque timer</strong>: no write for ≈ 10 s</td>
+<td><code>status</code> shows <code>torque 0</code></td>
+<td>re-send the goal every ≤ 5 s (<a href="#ch03">03</a>)</td>
+</tr>
+<tr>
+<td>The <strong>COM port disappears</strong> from Windows during a move</td>
+<td>the USB adapter browned out (hard start or stall) and re-enumerated</td>
+<td>Device Manager flickers; Python raises <code>ClearCommError … Access is denied</code></td>
+<td>separate 5 V supply, thick wires, capacitor; reconnect and re-run</td>
+</tr>
+<tr>
+<td><code>set-id</code> "works" (no error) but the ID did not change</td>
+<td><strong>lock register = 1</strong>: ID writes are ignored silently</td>
+<td><code>info</code>: <code>lock 1</code></td>
+<td><code>kservo.py set-id</code> unlocks for you; by hand write <code>0x2F = 0</code> first (<a href="#ch05">05</a>)</td>
+</tr>
+<tr>
+<td>Scan finds servos at wrong IDs</td>
+<td>two servos with the same ID were configured together</td>
+<td>scan with one servo at a time</td>
+<td>change IDs one at a time</td>
+</tr>
+<tr>
+<td>Garbage replies / random timeouts</td>
+<td>baud rate off by &gt; 3 %; two servos with the same ID; noise</td>
+<td>read raw bytes (below); try 115200</td>
+<td>use 117 647 / 115 200; 16 MHz Arduino; short wires</td>
+</tr>
+<tr>
+<td>Works at 115 200 on the PC but not on an Arduino</td>
+<td>8 MHz board, or SoftwareSerial too slow</td>
+<td>UNO/Nano: use a Mega/Leonardo/ESP32</td>
+<td>see <a href="#ch07">07</a></td>
+</tr>
+<tr>
+<td>Position reads fine but the horn is <strong>0.8° off</strong> the goal</td>
+<td>steady-state error (+4 units)</td>
+<td>compare goal and <code>pos</code></td>
+<td>normal ✅ — correct the goal if needed</td>
+</tr>
+<tr>
+<td>Position values jump or the horn judders at the ends</td>
+<td>at the electronic end of the travel (≈ 100 / ≈ 1279)</td>
+<td></td>
+<td>keep goals inside 100 … 1279</td>
+</tr>
+<tr>
+<td>Every write answers "OK" but nothing changes</td>
+<td>bad checksum, wrong LEN, locked or read-only register: all answered with an <em>empty OK</em></td>
+<td>read the register back</td>
+<td>check the frame (<a href="#ch03">03</a>); <code>kservo.py</code> does this for you</td>
+</tr>
+<tr>
+<td>Servo gets <strong>hot</strong></td>
+<td>stalled against a mechanical stop, or driven continuously into a load</td>
+<td><code>status</code> → <code>temp</code> (normal 31–37 °C)</td>
+<td><code>release</code>; check the mechanics</td>
+</tr>
+<tr>
+<td>Nothing happens with PuTTY</td>
+<td>binary protocol; PuTTY cannot send raw bytes</td>
+<td></td>
+<td>use the tools here or a hex-capable terminal (<a href="#ch09">09</a>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch08-the-servo-stops-halfway-goes-back-shows-torque-off">The servo stops halfway / goes back / shows torque off</h2>
+<p>Seen on the bench with USB power (✅ measured, cause of the abort not proven): a goal <strong>50 units (8.8°) away</strong> is reached in ≈ 90 ms;
+a goal <strong>80–100 units away</strong> at full power is <strong>aborted</strong> — for ≈ 130 ms the servo does not answer, then it reports the <strong>old
+goal / torque off</strong> and the horn is back near where it started. During these moves the supply reading collapses to <strong>3.3 V</strong>
+and rings up to <strong>6.8 V</strong>, and the load register peaks at ≈ 1200–1500. The servo's own voltage window is 3.3 … 6.5 V
+(<a href="#ch04">04</a>), and a USB port can supply only 0.5 A, so the supply is the prime suspect 🔶. In the worst case the
+whole USB adapter re-enumerates.</p>
+<p>What fixes it: a <strong>separate ≥ 2 A 5 V supply</strong>, <strong>470–1000 µF at the servo</strong>, <strong>thick short power wires</strong> — and, regardless of the
+supply, <strong>ramping the goal</strong> (<code>Bus.move()</code>, Arduino <code>move</code>/<code>deg</code>). The servo has <strong>no speed or torque setting</strong> ✅.</p>
+<h2 id="ch08-procedures">Procedures</h2>
+<h3 id="ch08-a-is-the-adapter-alive-loopback">A · Is the adapter alive? (loopback)</h3>
+<p>Connect the adapter's <strong>TXD to its RXD</strong> with one jumper, nothing else, and run <code>python tools/probe.py loop</code> → <code>LOOPBACK OK</code>.
+<code>LOOPBACK FAIL</code>: wrong COM port, port in use, driver problem, or a dead adapter.</p>
+<h3 id="ch08-b-read-the-raw-bytes">B · Read the raw bytes</h3>
+<pre style="font-size:8.0pt"><code class="language-python">import serial
+s = serial.Serial(&quot;COM3&quot;, 117647, timeout=0.1)
+s.write(bytes.fromhex(&quot;FF FF 01 02 01 FB&quot;))      # ping ID 1
+print(s.read(16).hex(&quot; &quot;))                        # expect: ff ff 01 02 00 fc
+</code></pre>
+<ul>
+<li>Nothing → power / wiring / ID / baud.</li>
+<li>The same bytes you sent → TXD and RXD are shorted (the loopback jumper is still there) — the servo is not answering.</li>
+<li>Other bytes → wrong baud or a different device on the wire.</li>
+</ul>
+<h3 id="ch08-c-measure-the-servo">C · Measure the servo</h3>
+<table>
+<thead>
+<tr>
+<th>Measurement</th>
+<th>Expected</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>red-black, idle</td>
+<td>4.8–5.2 V from a supply, ≈ 4.7 V from USB</td>
+<td>power OK</td>
+</tr>
+<tr>
+<td>red-black while moving</td>
+<td>stays above ≈ 4.2 V with a proper supply</td>
+<td>below that → supply problem</td>
+</tr>
+<tr>
+<td>white wire to GND, idle</td>
+<td>3.3 V <strong>or</strong> ≈ 4.6 V ❓ (note it: <a href="#ch11">11 → T1</a>)</td>
+<td>logic level</td>
+</tr>
+<tr>
+<td>yellow wire to GND, idle</td>
+<td>≈ the level your TX idles at</td>
+<td></td>
+</tr>
+<tr>
+<td>Is the horn held?</td>
+<td>resists by hand after a <code>move</code> (torque on)</td>
+<td>torque on</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch08-d-voltage-and-temperature-from-the-servo-itself">D · Voltage and temperature from the servo itself</h3>
+<pre style="font-size:8.0pt"><code class="language-powershell">python python/kservo.py scan          # ... 4.6 V  32 C
+</code></pre>
+<p><code>volt</code> is the supply the servo sees; <code>temp</code> is normally 31–37 °C in light use.</p>
+<h3 id="ch08-e-the-servo-went-silent-after-a-stall-or-a-long-run">E · The servo went silent after a "stall" or a long run</h3>
+<p>Disconnect power for 5 s and reconnect. The configuration (ID …) should be unchanged ❓ (persistence not verified); run <code>scan</code>.</p>
+<h2 id="ch08-failure-signatures-seen-during-the-bring-up-all-real-events">Failure signatures seen during the bring-up (all ✅ real events)</h2>
+<table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Explanation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Silent for the whole first evening</strong>, then answered after the connector was re-plugged</td>
+<td>contact in the dupont-on-plug connection</td>
+</tr>
+<tr>
+<td>First 500-unit jump: the USB adapter <strong>dropped off the PC</strong> (<code>ClearCommError … Access is denied</code>), the servo rebooted</td>
+<td>supply collapse during a hard start / the horn at its end</td>
+</tr>
+<tr>
+<td>Steps of 80–100 units on USB power ended at the <strong>old position</strong> with <code>goal = pos</code>, <code>torque 0</code></td>
+<td>see above</td>
+</tr>
+<tr>
+<td>After a script was killed, the servo <strong>released torque by itself</strong> ≈ 10 s later</td>
+<td>10 s torque timer</td>
+</tr>
+<tr>
+<td><code>set-id</code> attempt in a hand-written script: reply "OK", servo still at ID 1</td>
+<td>lock register was 1</td>
+</tr>
+<tr>
+<td><code>torque</code> and <code>goal</code> registers fine, but <code>moving</code> (<code>0x2E</code>) always 0</td>
+<td>it is not a moving flag — compare positions instead</td>
+</tr>
+<tr>
+<td>A background task that ran the sweep ended without error message after ≈ 15 minutes</td>
+<td>the <em>host program</em> was killed; the servo showed no fault</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch08-windows-arduino-specifics">Windows / Arduino specifics</h2>
+<ul>
+<li><strong>Port busy / access denied</strong>: one program per COM port. Close PuTTY, the Arduino Serial Monitor, and other Python sessions.</li>
+<li><strong>COM number changed</strong>: <code>python python/kservo.py ports</code>.</li>
+<li><strong>CH340 driver</strong>: Device Manager → Ports → <code>USB-SERIAL CH340</code>; if it shows with a warning install the WCH CH341SER driver.</li>
+<li><strong>PowerShell and <code>python -c "…"</code></strong>: quotes get eaten; use a script file.</li>
+<li><strong>Arduino Serial Monitor shows nothing</strong>: baud 115200 and line ending <em>Newline</em>.</li>
+<li><strong>Mega/Leonardo/ESP32</strong>: nothing happens → check you wired the <em>Serial1</em> pins, not 0/1 (Mega) — table in <a href="#ch07">07</a>.</li>
+<li><strong>UNO/Nano upload fails</strong>: nothing should be on pins 0/1 during upload (the sketch does not use them; D10/D11 are free).</li>
+<li><strong>SoftwareSerial timeouts on UNO</strong>: use another board (<a href="#ch07">07</a>).</li>
+</ul>
+<h2 id="ch08-reference-what-normal-looks-like">Reference: what "normal" looks like ✅</h2>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ping reply</td>
+<td><code>FF FF 01 02 00 FC</code></td>
+</tr>
+<tr>
+<td>Round trip via CH340 / Windows</td>
+<td>≈ 4.4 ms</td>
+</tr>
+<tr>
+<td>Idle supply reading</td>
+<td>4.6–4.7 V on USB</td>
+</tr>
+<tr>
+<td>Temperature</td>
+<td>31–37 °C</td>
+</tr>
+<tr>
+<td>Load at rest</td>
+<td>0–2</td>
+</tr>
+<tr>
+<td>Settling</td>
+<td>+4 units above the goal; 90 ms for a 50-unit step</td>
+</tr>
+<tr>
+<td>Travel</td>
+<td>100 … 1279 (≈ 207°)</td>
+</tr>
+<tr>
+<td>Torque after power-up</td>
+<td><strong>off</strong>; goal = present position</td>
+</tr>
+<tr>
+<td>Lock after power-up</td>
+<td><strong>1</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch08-when-to-suspect-a-dead-servo">When to suspect a dead servo</h2>
+<p>Power verified (≥ 4.5 V at the servo), loopback OK, TX/RX tried both ways, connectors soldered, <code>tools/probe.py all</code> silent, and a
+second adapter or the second servo behaves the same → then the servo's electronics (or a broken wire inside the cable) is the
+suspect. A servo that gets <strong>hot with no commands</strong>, smells, or draws more than its normal current is damaged — remove power.</p></section><section class="chapter" id="sec09"><h1 id="ch09">09 · FAQ</h1>
+<h3 id="ch09-what-is-this-thing-a-stepper-motor">What is this thing? A stepper motor?</h3>
+<p>No. It is a <strong>brushed-DC-motor servo</strong> with a metal gearbox, a position sensor and a microcontroller, controlled over a <strong>serial
+bus</strong> instead of PWM. You give it a target <em>position</em>; it moves there and holds. Details in <a href="#ch01">01</a>.</p>
+<h3 id="ch09-who-makes-it-and-is-there-a-datasheet">Who makes it and is there a datasheet?</h3>
+<p>The label says <strong>KPOWER</strong> (伟创动力, kpower.com). The servo was sold as unused "stock taken from a machine" (库存拆机) without any
+document. The seller says they have a protocol document and will send it on request; this repository was built without it —
+the protocol is <strong>Dynamixel-1.0 style</strong> (<a href="#ch03">03</a>). A message to send the seller is in <a href="#ch10">10</a>.</p>
+<h3 id="ch09-why-does-putty-or-any-terminal-show-nothing">Why does PuTTY (or any terminal) show nothing?</h3>
+<p>The servo speaks a <strong>binary</strong> protocol: it answers only to a packet that starts with <code>FF FF</code>, has the right ID and a valid
+checksum — it never echoes and ignores text. PuTTY can only send typed characters. Use <code>kservo.py</code> / the Arduino sketch, or a
+terminal that can send <strong>hex bytes</strong> and send <code>FF FF 01 02 01 FB</code>.</p>
+<h3 id="ch09-which-baud-rate">Which baud rate?</h3>
+<p><strong>117 647</strong> (the servo's native rate); <strong>115 200 works</strong> too (within ±2 %). A 16 MHz Arduino's <code>Serial.begin(115200)</code> is exactly 117 647.
+Anything more than ±3 % off fails (<a href="#ch03">03</a>).</p>
+<h3 id="ch09-what-is-the-default-id-how-do-i-change-it">What is the default ID? How do I change it?</h3>
+<p><strong>1.</strong> Change it with <code>python python/kservo.py set-id 1 2</code> (one servo on the bus!) or <code>setid 1 2</code> in the Arduino console.
+The ID register is locked after every power-up, so a hand-written write is silently ignored unless you write <code>0x2F = 0</code> first
+(<a href="#ch05">05</a>).</p>
+<h3 id="ch09-does-a-new-id-survive-a-power-cycle">Does a new ID survive a power cycle?</h3>
+<p>❓ Not verified yet — the first open test (<a href="#ch11">11 → T2</a>).</p>
+<h3 id="ch09-how-do-i-connect-several-servos-to-one-rxtx-pair">How do I connect several servos to one RX/TX pair?</h3>
+<p>Unique IDs, all yellow (servo RX) wires in parallel to your TX, and all white (servo TX) wires joined through <strong>one Schottky diode
+each</strong> with a pull-up — never tied directly. Wiring diagram and reasons in <a href="#ch05">05</a>. ❓ Not yet tried with two servos.</p>
+<h3 id="ch09-how-many-servos-can-i-connect">How many servos can I connect?</h3>
+<p>IDs go up to 250; the limits are electrical (supply current, voltage drop, wiring). 8–16 per supply branch is a sensible plan.</p>
+<h3 id="ch09-can-i-power-it-from-the-usb-ttl-adapter-or-the-arduino">Can I power it from the USB-TTL adapter or the Arduino?</h3>
+<p>For tiny test moves, yes; for real use <strong>no</strong>. A hard start pulls ≈ 1.2–1.5 A (the load register peaks there ✅); USB gives
+0.5 A. The supply collapses to 3.3 V, the move is aborted and the adapter may even drop off USB. Use a <strong>separate 5 V ≥ 2 A</strong>
+supply with a <strong>470–1000 µF</strong> capacitor and a <strong>common ground</strong> (<a href="#ch02">02</a>).</p>
+<h3 id="ch09-what-voltage-can-i-use-6-v-74-v-12-v">What voltage? Can I use 6 V, 7.4 V, 12 V?</h3>
+<p><strong>5 V</strong> is what the seller states and what was tested (4.6–5 V). The registers hold a 3.3–6.5 V window ❓ and the KPOWER M0600
+(same mechanics?) is specified 4.8–7.4 V 🔶, but nothing above 5.5 V was tested. <strong>Never 9–12 V.</strong></p>
+<h3 id="ch09-is-it-33-v-or-5-v-logic">Is it 3.3 V or 5 V logic?</h3>
+<p>Unknown ❓. 3.3 V from the adapter works. Measure the white wire's idle voltage (<a href="#ch11">11 → T1</a>);
+until then use a divider on 5 V TX lines (<a href="#ch02">02</a>).</p>
+<h3 id="ch09-can-i-set-the-speed">Can I set the speed?</h3>
+<p>No ✅. The speed register (<code>0x20</code>) and the torque-limit register (<code>0x22</code>) accept writes but ignore them. The servo always moves at
+full power. Get smooth, slow motion by <strong>ramping the goal</strong> (<code>Bus.move()</code>: 12 units per 40 ms ≈ 47°/s).</p>
+<h3 id="ch09-how-fast-is-it">How fast is it?</h3>
+<p>A 50-unit (8.8°) step takes ≈ 90 ms, a 30-unit step ≈ 85 ms ✅ at full power on USB. Faster sweeps than the ramp need a stiffer supply.</p>
+<h3 id="ch09-how-do-i-hold-a-position">How do I hold a position?</h3>
+<p>Keep <strong>writing</strong>: torque drops ≈ 10 s after the last executed write (<a href="#ch03">03</a>). Re-send the goal every ≤ 5 s.
+Reads and pings do not count. <code>Bus.hold()</code> and the Arduino sketch do it for you.</p>
+<h3 id="ch09-why-did-the-servo-let-go-by-itself">Why did the servo let go by itself?</h3>
+<p>The 10 s torque timer — a safety feature: if your program dies, the horn goes limp after 10 s.</p>
+<h3 id="ch09-how-accurate-is-it">How accurate is it?</h3>
+<p>The position register has 0.175° resolution; the horn settles ≈ 0.8° above the goal when approaching from below; end
+positions repeat within ±1–2 units (±0.3°) over 500+ cycles ✅. The read-back position tells the truth.</p>
+<h3 id="ch09-what-is-the-travel">What is the travel?</h3>
+<p>Positions <strong>100 … 1279 ≈ 207°</strong> on the tested (brass-spline) unit ✅; the seller says "about 180°" for brass and "none" for steel
+versions. Measure yours (<a href="#ch11">11 → T3</a>).</p>
+<h3 id="ch09-can-it-rotate-continuously-wheel-mode">Can it rotate continuously (wheel mode)?</h3>
+<p>Unknown ❓. The listing says the steel-gear version has no limit (360°); no wheel/continuous mode register was found. Not tested.</p>
+<h3 id="ch09-how-do-i-convert-positions-to-degrees">How do I convert positions to degrees?</h3>
+<p><code>angle = 0.1754 × position − 126.4</code>, i.e. <strong>0.1754° per unit</strong>; <code>kservo.py</code> uses degrees from the middle (position 689): <code>pos_to_deg()</code>,
+<code>deg_to_pos()</code>.</p>
+<h3 id="ch09-does-it-have-a-built-in-led-or-buzzer">Does it have a built-in LED or buzzer?</h3>
+<p>Nothing observable was found; the LED register of the AX-12 table (<code>0x19</code>) was not exercised ❓.</p>
+<h3 id="ch09-the-write-says-ok-but-nothing-changed-why">The write says "OK" but nothing changed. Why?</h3>
+<p>Because <strong>a reply is not proof of execution</strong>: the servo answers an empty "OK" to bad checksums, unknown instructions, locked
+registers and ignored registers. Always read back (<a href="#ch03">03</a>).</p>
+<h3 id="ch09-can-i-use-dynamixel-software-or-libraries">Can I use Dynamixel software or libraries?</h3>
+<p>Probably, at 117 647 baud with Protocol 1.0 — the framing, baud formula, model number (12) and register addresses match the
+AX-12 ✅ — but it is <strong>not tested</strong>, and the position scale differs ❓ (<a href="#ch03">03</a>).</p>
+<h3 id="ch09-what-does-reset-instruction-0x06-do-should-i-send-it">What does RESET (instruction 0x06) do? Should I send it?</h3>
+<p>Untested ❓ — <strong>don't</strong>. In the Dynamixel standard it restores factory defaults (ID, baud rate …) and could make the servo
+unreachable.</p>
+<h3 id="ch09-can-i-change-the-baud-rate">Can I change the baud rate?</h3>
+<p>The baud register is <code>0x04</code>; the formula is 2 000 000 / (N + 1) 🔶. <strong>Never tested</strong> — a wrong value can lock you out;
+if you try, write only values you can also set on your adapter, and have <code>tools/probe.py all</code> ready.</p>
+<h3 id="ch09-is-it-waterproof">Is it waterproof?</h3>
+<p>Rubber O-rings seal the output shaft and the case seam (photos in <a href="#ch01">01</a>); no IP rating is given ❓. The <strong>cable exit
+and the connector are not sealed</strong> — seal them yourself and keep the electronics dry.</p>
+<h3 id="ch09-which-adapter-do-i-need">Which adapter do I need?</h3>
+<p>Any <strong>3.3 V</strong> USB-UART adapter (CH340, CP2102, FT232). Check that the logic voltage jumper is on 3.3 V.</p>
+<h3 id="ch09-does-it-work-on-linux-macos-raspberry-pi">Does it work on Linux / macOS / Raspberry Pi?</h3>
+<p>The Python tool uses plain pyserial (<code>--port /dev/ttyUSB0</code>), so it should ❓ — untested. On a Raspberry Pi use the 3.3 V UART
+(<code>/dev/serial0</code>) or a USB adapter.</p>
+<h3 id="ch09-where-do-i-buy-more">Where do I buy more?</h3>
+<p>Taobao, search <em>库存拆机 串口总线舵机 防水 金属齿轮</em> ("stock disassembled serial bus servo waterproof metal gear"). The batch
+is mixed: steel/brass gears, two board versions, random labels — <strong>ask for the brass-gear / limit-pin version if you need
+a known 180° travel</strong>.</p>
+<h3 id="ch09-i-found-something-new-where-do-i-put-it">I found something new. Where do I put it?</h3>
+<p>Add it to <a href="#ch11">11 Test log</a> (with date and method) and mark it ✅/🔶/❓ in the relevant chapter.</p></section><section class="chapter" id="sec10"><h1 id="ch10">10 · Research notes — how it was identified</h1>
+<p>The goal: find out what this undocumented servo speaks, using only photos, the seller's Chinese listing, Chinese and English web
+sources, and a USB-TTL adapter on a PC. Dates are 2026-12-01 / 12-02.</p>
+<h2 id="ch10-what-the-evidence-said">What the evidence said</h2>
+<table>
+<thead>
+<tr>
+<th>Evidence</th>
+<th>Conclusion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Listing photos: wires <strong>black negative, red positive, white TX, yellow RX</strong>, text "serial bus servo", "5 V", "protocol available on request"</td>
+<td>4-wire UART servo, 5 V, separate TX/RX</td>
+</tr>
+<tr>
+<td>Photos of the boards: 32-bit MCU board <code>DS-P005A</code>, <code>KPower PB120</code></td>
+<td>microcontroller firmware, not a fixed chip protocol</td>
+</tr>
+<tr>
+<td>Label with <code>kpower.com</code></td>
+<td>KPOWER (伟创动力)</td>
+</tr>
+<tr>
+<td>KPOWER site: serial servos listed with "PWM / UART-TTL / RS-485"; a <strong>KPCD</strong> protocol (CDBUS-based, default address <code>FE</code>)</td>
+<td>first candidate protocol → <strong>tested, silent</strong></td>
+</tr>
+<tr>
+<td>Community teardown of a KPOWER <strong>HB200T</strong> servo (<a href="https://github.com/Googloplex/CS200_reverce">CS200_reverce</a>): <strong>Dynamixel-1.0 framing</strong>, AX-12-style registers, baud <code>2 000 000 / (N + 1)</code>, default ID 1, broadcast <code>0xFE</code></td>
+<td>second candidate → <strong>answered</strong></td>
+</tr>
+<tr>
+<td>On the bench: <code>FF FF 01 02 01 FB</code> (ping ID 1) → <code>FF FF 01 02 00 FC</code> at 115 200 <strong>and</strong> 117 647 baud</td>
+<td>confirmed ✅</td>
+</tr>
+</tbody>
+</table>
+<p>The decisive step was writing <strong>one table-driven script</strong> (<code>tools/probe.py</code>) that tries <em>every</em> known protocol at <em>every</em> baud
+rate and <em>every</em> ID, read-only, in ≈ 2.5 minutes. On the first evening everything was silent (a loose connector, see
+<a href="#ch08">08</a>); after re-plugging, the Dynamixel-1.0 ping answered on the first run. Everything else in this repository
+was then measured directly (<a href="#ch11">11</a>).</p>
+<h2 id="ch10-protocol-families-tried-all-read-only">Protocol families tried (all read-only)</h2>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Frame</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Dynamixel 1.0 / DS v4.01 request / Feetech / KPOWER-HB200T style</strong></td>
+<td><code>FF FF ID LEN INST … CHK</code></td>
+<td><strong>answers</strong> at 115 200 and 117 647</td>
+</tr>
+<tr>
+<td>KPOWER KPCD (CDBUS: <code>src dst len payload crc16</code>)</td>
+<td>binary, CRC-16/MODBUS, address 0x00–0xFF</td>
+<td>silent</td>
+</tr>
+<tr>
+<td>LX-16A / Hiwonder</td>
+<td><code>55 55 ID LEN CMD … CHK</code></td>
+<td>silent</td>
+</tr>
+<tr>
+<td>Dynamixel 2.0</td>
+<td><code>FF FF FD 00 ID … CRC16</code></td>
+<td>silent</td>
+</tr>
+<tr>
+<td>Modbus RTU (8N1, 8E1, 8N2)</td>
+<td><code>ID 03 …</code></td>
+<td>silent (one stray 8N2 hit did not reproduce in 3 retries)</td>
+</tr>
+<tr>
+<td>FashionStar UART</td>
+<td><code>12 4C …</code></td>
+<td>silent</td>
+</tr>
+<tr>
+<td>ASCII <code>#000PVER!</code>, <code>#1PRAD\r\n</code> …</td>
+<td>text</td>
+<td>silent</td>
+</tr>
+<tr>
+<td>Passive listen (nothing sent)</td>
+<td>—</td>
+<td>silent: the servo never talks on its own</td>
+</tr>
+</tbody>
+</table>
+<p>Baud rates tried: 115 200, 1 000 000, 921 600, 460 800, 230 400, 57 600, 38 400, 19 200, 9 600, 2 000 000, 500 000,
+250 000, 128 000, 117 647, 76 800, 4 800 (only 115 200 and 117 647 answer).</p>
+<h2 id="ch10-sources-what-each-gave-us">Sources (what each gave us)</h2>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KPOWER — KPCD protocol, <a href="https://www.kpower.com/servos/8144.html">https://www.kpower.com/servos/8144.html</a></td>
+<td>KPOWER's own bus protocol (CDBUS-based; default device <code>FE</code>; 115 200 baud power-up window) — <strong>not</strong> this servo's protocol</td>
+</tr>
+<tr>
+<td>KPOWER — serial-servo driving guide, <a href="https://www.kpower.com/insight_driver/7408.html">https://www.kpower.com/insight_driver/7408.html</a></td>
+<td>generic hints (115 200 8N1; <code>0x55 0x55 …</code> and <code>#1P1500T1000\r\n</code> examples) — generic, not this servo</td>
+</tr>
+<tr>
+<td>KPOWER — M0600 servo, <a href="https://www.kpower.com/m0600_servo">https://www.kpower.com/m0600_servo</a></td>
+<td>probable mechanical twin: 40.9 × 19.9 × 37.4 mm, 60 g, 25T Φ5.88 mm spline, 2 BB, potentiometer, stall 2.8 A @ 6 V</td>
+</tr>
+<tr>
+<td>KPOWER — servo list, <a href="https://www.kpower.com/servo">https://www.kpower.com/servo</a></td>
+<td>KPOWER's serial servos list "PWM · UART-TTL · RS-485"</td>
+</tr>
+<tr>
+<td>KPOWER — EM / EH / EPS protocol, <a href="https://www.kpower.com/servos/8147.html">https://www.kpower.com/servos/8147.html</a></td>
+<td>binary protocol with Primary / Intermediate / Advanced memory tables (other family) — <strong>PDFs linked there are an open lead, see below</strong></td>
+</tr>
+<tr>
+<td>CS200_reverce — KPOWER <strong>HB200T</strong> teardown, <a href="https://github.com/Googloplex/CS200_reverce">https://github.com/Googloplex/CS200_reverce</a></td>
+<td><strong>Dynamixel-1.0 framing, AX-12-style register map, baud 2 000 000/(N+1), ID 1, broadcast 0xFE</strong> — the key to this servo</td>
+</tr>
+<tr>
+<td>CDBUS / CDNET (dukelec), <a href="https://github.com/dukelec/cdbus">https://github.com/dukelec/cdbus</a>, <a href="https://github.com/dukelec/cdnet/wiki/CDNET-Intro-and-Demo">https://github.com/dukelec/cdnet/wiki/CDNET-Intro-and-Demo</a></td>
+<td>frame <code>src dst len payload crc16-MODBUS(LE)</code>, L0 ports 1 (info) and 5 (registers) — implemented in <code>tools/probe.py</code> for the KPCD test</td>
+</tr>
+<tr>
+<td>DS (德晟) bus-servo protocol v4.01 PDF, <a href="https://offer-product.oss-cn-beijing.aliyuncs.com/product/offer/attachment/980823028/file/subPdf_132702_60865_20211102-184406278.pdf">https://offer-product.oss-cn-beijing.aliyuncs.com/product/offer/attachment/980823028/file/subPdf_132702_60865_20211102-184406278.pdf</a></td>
+<td>same ping bytes as ours but replies start <code>FF F5</code>, big-endian registers → <strong>not</strong> this servo; its register ideas helped interpret the table</td>
+</tr>
+<tr>
+<td>Waveshare servo protocol, <a href="https://docs.waveshare.com/Servo_Communication_Protocol">https://docs.waveshare.com/Servo_Communication_Protocol</a></td>
+<td>Feetech-style framing for comparison</td>
+</tr>
+<tr>
+<td>FashionStar UART protocol, <a href="https://wiki-fashionstar.pages.dev/servo/uart/protocols/uart-rs485-protocol">https://wiki-fashionstar.pages.dev/servo/uart/protocols/uart-rs485-protocol</a></td>
+<td>tested as a candidate</td>
+</tr>
+<tr>
+<td>Robotis Dynamixel Protocol 2.0, <a href="https://emanual.robotis.com/docs/en/dxl/protocol2/">https://emanual.robotis.com/docs/en/dxl/protocol2/</a></td>
+<td>tested as a candidate (CRC-16 frame)</td>
+</tr>
+<tr>
+<td>Robotis AX-12A manual, <a href="https://emanual.robotis.com/docs/en/dxl/ax/ax-12a/">https://emanual.robotis.com/docs/en/dxl/ax/ax-12a/</a></td>
+<td>control table of the servo this one imitates (general knowledge; not fetched)</td>
+</tr>
+<tr>
+<td>The Taobao listing</td>
+<td>the 11 images in <code>images/</code>; all captions translated in <a href="#ch12">12</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch10-dead-ends-so-you-do-not-repeat-them">Dead ends (so you do not repeat them)</h2>
+<ul>
+<li><strong>Typing in PuTTY</strong> — binary protocol (<a href="#ch09">09</a>).</li>
+<li><strong>KPCD / CDBUS</strong> — documented on KPOWER's site but not what this servo speaks. Its default-address and baud-window details do not apply.</li>
+<li><strong>KPOWER protocol PDFs</strong> — the files on KPOWER's cloud storage (<code>en-kpower.oss-us-west-1.aliyuncs.com/…</code>) answered <strong>HTTP 403</strong> to
+  automated downloads; see the open lead below.</li>
+<li><strong>Hex-checksum examples copied from other vendors' PDFs</strong> — the DS v4.01 PDF's own SYNC_WRITE example has a checksum that does not match its own formula
+  (<code>0x8B</code> instead of <code>0xBA</code>); always compute checksums.</li>
+</ul>
+<h2 id="ch10-open-leads-best-next-steps">Open leads (best next steps)</h2>
+<ol>
+<li><strong>Download KPOWER's protocol PDFs in a normal browser</strong> (they 403 for scripts). The pages
+   <a href="https://www.kpower.com/servos/8144.html">https://www.kpower.com/servos/8144.html</a> (KPCD) and <a href="https://www.kpower.com/servos/8147.html">https://www.kpower.com/servos/8147.html</a> (EM/EH/EPS: "Servo Communication
+   Protocol" and "Servo Primary Memory Table") link them. The <em>memory table</em> may document the registers marked ❓ in <a href="#ch04">04</a>
+   — compare with the dump there.</li>
+<li><strong>Ask the seller</strong> for the protocol document (message below) and for the exact model name.</li>
+<li><strong>Run the open tests</strong> in <a href="#ch11">11</a> — especially ID persistence, the logic level and the two-servo bus.</li>
+<li>Try <strong>Dynamixel Wizard / SDK</strong> at 117 647 baud.</li>
+</ol>
+<h2 id="ch10-message-to-the-seller-copy-paste">Message to the seller (copy-paste)</h2>
+<p>中文：</p>
+<blockquote>
+<p>老板你好，我买了你家库存拆机的防水串口总线舵机（60g，25T，标签 W2116 V21 / W2440 V25，白线TX 黄线RX，5V供电）。
+请发一下通讯协议资料：波特率、数据帧格式和校验、默认ID、读写位置的指令示例，以及寄存器（内存）表；
+另外 TX/RX 的信号电平是3.3V还是5V？改ID之后断电会保存吗？型号全称是什么？谢谢！</p>
+</blockquote>
+<p>English:</p>
+<blockquote>
+<p>Hello, I bought your stock waterproof serial bus servos (60 g, 25T spline, labels W2116 V21 / W2440 V25, white = TX, yellow = RX, 5 V).
+Please send the communication protocol document: baud rate, frame format and checksum, default ID, example commands for reading and writing the
+position, and the register (memory) table. Also: is the TX/RX signal level 3.3 V or 5 V? Is a changed ID kept after power-off?
+What is the full model name? Thank you!</p>
+</blockquote>
+<h2 id="ch10-what-we-still-do-not-know">What we still do not know</h2>
+<ul>
+<li>The exact <strong>model name</strong> and manufacturer part number; the exact <strong>MCU</strong>.</li>
+<li><strong>Logic level</strong> of TX/RX (<a href="#ch11">T1</a>).</li>
+<li><strong>ID persistence</strong> across a power cycle (<a href="#ch11">T2</a>).</li>
+<li>Meaning of many registers (<code>0x10–0x13</code>, <code>0x1A–0x1D</code>, <code>0x30–0x7F</code>) and of the two extra bytes in WRITE replies.</li>
+<li>Whether baud-rate writes follow <code>2 000 000 / (N + 1)</code> (never tested), what RESET does (never tested).</li>
+<li>Behaviour of the <strong>steel-gear 360° version</strong>.</li>
+<li>Stall current, current vs voltage, temperature under load, durability.</li>
+</ul></section><section class="chapter" id="sec11"><h1 id="ch11">11 · Test log and open tests</h1>
+<p>Every ✅ in this repository comes from one of the runs below. <strong>Setup</strong>: one servo (brass spline, ID 1), CH340 USB-TTL adapter
+(3.3 V logic) on Windows 11, servo powered from the adapter's USB 5 V (<code>4.6 V</code> at the servo), Python 3.12 / pyserial 3.5,
+serial 117 647 baud 8N1; position measured by a camera (Orbbec Astra RGB, OpenCV, 10 fps). Scripts: <code>tools/probe.py</code>,
+<code>python/kservo.py</code>. Raw outputs are summarised here; times are 2026-12-02 unless noted.</p>
+<h2 id="ch11-completed-runs">Completed runs</h2>
+<h3 id="ch11-r1-protocol-detection-12-01-12-02">R1 · Protocol detection (12-01 / 12-02)</h3>
+<p><code>probe.py all</code> — 8 protocol families × baud rates × IDs/addresses, read-only. Evening of 12-01: all silent. After the connector was
+re-plugged on 12-02: <strong>ping <code>FF FF 01 02 01 FB</code> → <code>FF FF 01 02 00 FC</code></strong> at 115 200 and 117 647 baud; nothing else answered (<a href="#ch10">10</a>).
+300 pings in a row at each of the two baud rates: <strong>300/300</strong> answered.</p>
+<h3 id="ch11-r2-odd-and-malformed-packets">R2 · Odd and malformed packets</h3>
+<table>
+<thead>
+<tr>
+<th>Sent</th>
+<th>Reply</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ping, bad checksum / unknown instruction <code>0x07</code> and <code>0x10</code> / LEN says 1</td>
+<td>empty OK <code>FF FF 01 02 00 FC</code></td>
+</tr>
+<tr>
+<td>READ with bad checksum</td>
+<td><strong>empty OK</strong> (no data)</td>
+</tr>
+<tr>
+<td>WRITE goal with bad checksum / with LEN too small</td>
+<td><strong>not executed</strong>, reply empty OK</td>
+</tr>
+<tr>
+<td>ping with LEN = 3 but 2 bytes present (incomplete)</td>
+<td>silence; next packet 150 ms later worked</td>
+</tr>
+<tr>
+<td>READ 0 bytes / 1 byte / 2 bytes @0x24</td>
+<td>empty OK / 1 data byte (<code>42</code>) / 2 data bytes (<code>41 03</code>)</td>
+</tr>
+<tr>
+<td>READ 64 bytes @0x00</td>
+<td>64 bytes</td>
+</tr>
+<tr>
+<td>READ 2 bytes @0xFF</td>
+<td>2 stale bytes (<code>ff 01</code>)</td>
+</tr>
+<tr>
+<td>request to ID 2 (absent), ID 0, broadcast <code>FE</code></td>
+<td>silence</td>
+</tr>
+<tr>
+<td>two pings in one write / 3 garbage bytes before a ping</td>
+<td>two replies / one reply</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch11-r3-timing">R3 · Timing</h3>
+<p>Ping round trip (500 samples, CH340, Windows): min 4.05 ms, <strong>median 4.42 ms</strong>, p95 4.60 ms, max 4.69 ms. 16-byte READ: 5.7–6.0 ms.
+WRITE goal 4.7–5.2 ms; ID write 5.1 ms (the same as a RAM write: no visible flash delay).</p>
+<h3 id="ch11-r4-baud-tolerance-50-pings-each">R4 · Baud tolerance (50 pings each)</h3>
+<p>100 000: 0 · 110 000: 0 · 112 000 (−4.8 %): 0 · 113 500 (−3.5 %): 0 · <strong>115 200 (−2.1 %): 50</strong> · <strong>117 647: 50</strong> · <strong>120 000 (+2.0 %): 50</strong> ·
+122 000 (+3.7 %): 11 · 124 000: 0 · 128 000: 0.</p>
+<h3 id="ch11-r5-the-10-second-torque-timer">R5 · The 10-second torque timer</h3>
+<p>Torque on, <strong>no traffic</strong> for 1, 2, 4, 8 s → still on; 16 s → off. Bisect: 9 s on, <strong>10 s off</strong>. What resets it (18 s runs, one packet every 2 s):</p>
+<table>
+<thead>
+<tr>
+<th>Traffic</th>
+<th>Torque after 18 s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ping ID 1 · ping ID 2 (absent) · broadcast ping · ping with bad checksum · read to ID 2 · <strong>read from ID 1</strong></td>
+<td><strong>off</strong></td>
+</tr>
+<tr>
+<td>WRITE torque = 1 (same value) · WRITE goal = present · WRITE goal alternating ±1</td>
+<td><strong>on</strong></td>
+</tr>
+<tr>
+<td>broadcast WRITE of the goal · SYNC_WRITE with the servo's ID (14 s)</td>
+<td><strong>on</strong></td>
+</tr>
+<tr>
+<td>SYNC_WRITE listing only an absent ID · REG_WRITE without ACTION (14 s)</td>
+<td><strong>off</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch11-r6-changing-the-id">R6 · Changing the ID</h3>
+<p>Start: lock <code>1</code>, ID <code>1</code>. <code>WRITE 0x03 = 2</code> with the lock at 1 → reply OK, <strong>ID unchanged</strong>. <code>WRITE 0x2F = 0</code> → lock <code>0</code>; <code>WRITE 0x03 = 2</code> → <strong>ID 2
+immediately</strong> (reply carried the old ID 1). Then 100 and 250 the same way. Restored to 1; lock restored to 1. Final <code>scan</code>: <code>[1]</code>. The
+<code>kservo.py set-id 1 2</code> / <code>set-id 2 1</code> round trip was repeated through the CLI. Write reply bytes: <code>FF FF 01 07 00 18 20 2E 00 00 91</code>
+(<code>18</code> constant, <code>20</code> = 32 °C, <code>2E</code> = 4.6 V).</p>
+<h3 id="ch11-r7-multi-servo-commands-30-unit-steps">R7 · Multi-servo commands (30-unit steps)</h3>
+<ul>
+<li>goal write with torque <strong>off</strong> → torque <strong>on</strong>, servo moves (✅ auto-enable);</li>
+<li><strong>REG_WRITE</strong> <code>goal 980</code>: goal stayed 950; broadcast <strong>ACTION</strong> → goal 980, servo moved; no reply to ACTION;</li>
+<li><strong>SYNC_WRITE</strong> <code>FF FF FE 07 83 1E 02 01 D4 03 7F</code> → goal 980; two-entry list <code>… 02 D4 03 01 CA 03</code> (ID 2 → 980, ID 1 → 970) → servo ID 1 took <strong>970</strong>;</li>
+<li><strong>broadcast WRITE</strong> <code>FF FF FE 05 03 1E D4 03 04</code> → goal 980; no reply.</li>
+</ul>
+<h3 id="ch11-r8-speed-and-torque-limit-registers">R8 · Speed and torque-limit registers</h3>
+<p>Writes of <code>0x20 = 30, 60, 120, 250, 500, 1023</code> read back <strong>0</strong> every time; <code>0x22 = 250</code> read back <strong>1023</strong>; no change in motion. → ignored.</p>
+<h3 id="ch11-r9-step-response-and-failures-usb-supply">R9 · Step response and failures (USB supply)</h3>
+<p>50-unit step (950 → 1000): position 952, 955, 960, 955, 967, 971, 978, 985, 991, 996, <strong>1000 at ≈ 90 ms</strong>, settled <strong>1004</strong>; load peaked at
+<strong>1204</strong>; supply reading fell to <strong>3.3 V</strong> and spiked to <strong>6.8 V</strong>. 30-unit step: done in ≈ 85 ms, load peak 514, supply 3.4 V …
+6.3 V. <strong>80- and 100-unit steps</strong>: no reply for ≈ 130 ms, then goal = position ≈ the old position, torque 0 — the move is aborted (<a href="#ch08">08</a>).
+Earlier, a 500-unit jump made the USB adapter re-enumerate.</p>
+<h3 id="ch11-r10-travel">R10 · Travel</h3>
+<p>Slow approach (3 units / 50 ms): downwards the servo stopped at <strong>99–100</strong> with load 6–12 while the goal went down to 75; upwards at <strong>1279–1280</strong>
+with load 2 while the goal went up to 1320 (register read back 1320). → travel <strong>100 … 1279</strong>.</p>
+<h3 id="ch11-r11-camera-calibration">R11 · Camera calibration</h3>
+<p>See <a href="#ch04">04</a>: <strong>0.1754°/unit</strong>, rms 0.5°, no hysteresis; first (wrong) assumption was 0.1°/unit.</p>
+<h3 id="ch11-r12-endurance">R12 · Endurance</h3>
+<p>Sweeps back and forth: 528 cycles of ≈ 88° (31 min), 43 cycles of 55°, 390+ cycles of 50° (until the host process was killed): <strong>no resets, no
+errors</strong>; end positions repeat within ±1–2 units; minimum supply reading 3.5 V; temperature 31–37 °C.</p>
+<h3 id="ch11-r12b-torque-switch-on-from-the-off-state">R12b · Torque switch-on from the off state</h3>
+<p>Torque off (<code>release</code>), then one goal write of +20 and, separately, +40 units: <strong>plain WRITE, broadcast WRITE, SYNC_WRITE <code>[ID 1]</code> and REG_WRITE +
+ACTION</strong> each gave <code>torque 1</code>, goal = requested, and the horn followed (e.g. 696 → 716 goal → 718).</p>
+<h3 id="ch11-r12c-library-scan-and-sweep-example">R12c · Library scan and sweep example</h3>
+<p><code>kservo.py scan</code> (batched pings): <strong>0.98 s</strong> per scan of 1…250, <strong>40/40</strong> correct; a servo set to <strong>ID 200</strong> was found, then restored. The naive
+loop (one ping and one timeout per ID) took 7.9 s on Windows. <code>examples/02_sweep_demo.py</code> replayed step by step: the servo followed ±25°
+(−24.4° … +24.2°) with one SYNC_WRITE per 40 ms; killed mid-run it stayed at −18.8° with torque on (then released itself).</p>
+<h3 id="ch11-r13-python-and-arduino-code">R13 · Python and Arduino code</h3>
+<p><code>kservo.py selftest</code> passes; every CLI command was run on the servo (<code>scan</code>, <code>info</code>, <code>dump</code>, <code>move</code>, <code>set-id</code> round trip, <code>sync</code>, <code>sweep</code>).
+<code>tests/host_test.cpp</code> passes against the real bytes. The Arduino sketch compiles for UNO, Nano, Mega 2560, Leonardo and ESP32 (<a href="#ch07">07</a>).</p>
+<hr />
+<h1 id="ch11-open-tests-please-run-these-and-write-the-result-down">Open tests — please run these and write the result down</h1>
+<p>Copy the table row into your notes, with the date, the servo (label code, spline colour), your adapter/board and supply.</p>
+<h2 id="ch11-t1-logic-level-of-the-servo-tx-wire">T1 · Logic level of the servo TX wire</h2>
+<p><strong>Why</strong>: decides whether 3.3 V boards need a divider on the servo→board line and whether 5 V boards need one on the other line
+(<a href="#ch02">02</a>). <strong>How</strong>: servo powered from its supply, bus idle (nothing sending), multimeter in DC volts:
+black probe on the servo's black wire, red probe on the <strong>white</strong> wire; repeat on the <strong>yellow</strong> wire. <strong>Expected</strong>: ≈ 3.3 V or ≈ 4.5–5 V.
+| Date | Supply V (red–black) | White wire idle V | Yellow wire idle V | Notes |
+|---|---|---|---|---|
+| | | | | |</p>
+<h2 id="ch11-t2-does-a-changed-id-survive-a-power-cycle">T2 · Does a changed ID survive a power cycle?</h2>
+<p><strong>Why</strong>: decides whether the ID must be set once or at every start. <strong>How</strong>: <code>python python/kservo.py set-id 1 2</code>, confirm <code>scan</code> shows <code>[2]</code>, then
+<strong>unplug the servo's red wire for 5 s and plug it in again</strong>, <code>scan</code>. <strong>Expected</strong>: <code>[2]</code> (persistent) or <code>[1]</code> (RAM only → also see whether
+the lock is 1 again). Then restore with <code>set-id 2 1</code> (or <code>set-id 1 …</code> as needed).
+| Date | After power cycle: IDs found | Lock register after (<code>info</code>) | Notes |
+|---|---|---|---|
+| | | | |</p>
+<h2 id="ch11-t3-measure-the-travel-of-your-variant">T3 · Measure the travel of your variant</h2>
+<p><strong>How</strong> (safe, slow — the raw <code>write</code> bypasses the library's 100…1279 clamp):</p>
+<pre style="font-size:7.3pt"><code class="language-python">import time
+from kservo import Bus
+with Bus() as bus:
+    goal = bus.position(1)
+    bus.goto(1, goal)                                  # hold here first
+    while True:
+        goal -= 3                                      # use += 3 for the other direction
+        bus.write(1, 0x1E, [goal &amp; 255, goal &gt;&gt; 8])
+        time.sleep(0.05)
+        s = bus.status(1)
+        print(goal, s[&quot;pos&quot;], s[&quot;load&quot;])
+        if abs(goal - s[&quot;pos&quot;]) &gt; 22 or goal &lt;= 0 or goal &gt;= 3000:    # stopped following: that is the end
+            break
+    bus.release(1)
+</code></pre>
+<p>Note the last <code>pos</code> at each end, whether the <strong>load</strong> rises (hard stop) or stays ≈ 0 (soft stop). Alternative without moving anything:
+torque off, turn the horn by hand to both ends and read the position each time (<code>python python/kservo.py info 1</code>).
+| Date | Spline (brass/steel) | Lower end | Upper end | Total ° (×0.1754) | Soft stop or hard stop? |
+|---|---|---|---|---|---|
+| | | | | | |</p>
+<h2 id="ch11-t4-two-servos-on-one-bus">T4 · Two servos on one bus</h2>
+<p><strong>How</strong>: set the IDs 1 and 2 one at a time (<a href="#ch05">05</a>), wire as in the diode diagram, <strong>supply on, motors idle</strong>, <code>scan</code>.
+<strong>Expected</strong>: <code>servos found at ID: [1, 2]</code>. Then <code>move 1 …</code> and <code>move 2 …</code> individually; then <code>sync 1=500 2=900</code>. Without the
+diodes (white wires tied directly) the result is unknown — <strong>do not try it on a servo you care about</strong>.
+| Date | Wiring (diodes / pull-up V) | Scan result | Move 1 | Move 2 | Sync | Notes |
+|---|---|---|---|---|---|---|
+| | | | | | | |</p>
+<h2 id="ch11-t5-stall-current-and-supply-sizing">T5 · Stall current and supply sizing</h2>
+<p><strong>How</strong>: bench supply with current display at 5 V, current limit 3 A; hold the horn with torque on at the middle position <em>briefly</em>
+(≤ 1 s); read the current. <strong>Why</strong>: sizing the supply for N servos. Expected 1–3 A (KPOWER M0600 lists 2.8 A at 6 V 🔶).
+| Date | Supply V | Idle mA | Moving mA | Stall A (≤ 1 s) | Notes |
+|---|---|---|---|---|---|
+| | | | | | |</p>
+<h2 id="ch11-t6-baud-register-write-advanced-risky">T6 · Baud-register write (advanced, risky)</h2>
+<p>Only if you need another baud rate. Plan the recovery first: run <code>tools/probe.py all</code> against the new rate. Write register <code>0x04</code>
+with <code>N = 2 000 000 / baud − 1</code> (N = 1 → 1 Mbaud) <strong>only</strong> if lock is 0 and you can set the same rate on your adapter; check whether it
+applies immediately or after a power cycle. <strong>Do not</strong> test <code>RESET</code> (instruction <code>0x06</code>).</p>
+<h2 id="ch11-t7-dynamixel-tools">T7 · Dynamixel tools</h2>
+<p>Try Dynamixel Wizard / SDK (Protocol 1.0, 117 647 baud, ID 1): does it find "AX-12" (model 12)? Does reading position work? Report the position scale.</p>
+<h2 id="ch11-t8-the-steel-gear-360-variant">T8 · The steel-gear (360°) variant</h2>
+<p>Repeat T3; check whether the position wraps, whether there is a continuous-rotation mode, and the behaviour at the ends.</p>
+<h2 id="ch11-t9-arduino-on-real-hardware">T9 · Arduino on real hardware</h2>
+<p>Upload <code>KServoBus</code> to your board (<a href="#ch07">07</a>); run <code>scan</code>, <code>status 1</code>, <code>deg 1 -30</code>, <code>setid</code>, <code>sweep 1</code>. Note timeouts on UNO/Nano (SoftwareSerial).
+| Date | Board | Wiring (level shifting) | scan | move | sweep | Problems |
+|---|---|---|---|---|---|---|
+| | | | | | | |</p>
+<h2 id="ch11-t10-longer-cables-and-noise">T10 · Longer cables and noise</h2>
+<p>Scan and 1000 pings at 1 m, 3 m, 10 m; count failures. Optionally add a 4.7 kΩ pull-up and twist the signal with ground.</p>
+<h2 id="ch11-t11-supply-voltage-range">T11 · Supply voltage range</h2>
+<p>With a bench supply: 4.5, 5.0, 5.5, 6.0 V — speed of a 30-unit step, temperature, any errors. Stop at the first sign of trouble. Never exceed 6.5 V.</p>
+<h2 id="ch11-t12-photos">T12 · Photos</h2>
+<p>Clear photos requested in <a class="file"><code>images/README.md</code></a>: wire exit, PCB top and bottom, label close-ups, the output
+spline, each variant side by side.</p></section><section class="chapter" id="sec12"><h1 id="ch12">12 · Image gallery — every photo, with the Chinese captions translated</h1>
+<p>All figures were cut from the seller's long Taobao listing images (low resolution) and from the author's own photos. The Markdown
+and the PDF refer to them by the names below, so a <strong>clearer photo saved under the same name in <code>docs/images/</code> replaces it
+everywhere</strong> (see <a class="file"><code>images/README.md</code></a>). The unmodified originals are in <code>images/</code>.</p>
+<h2 id="ch12-the-sellers-listing-text-fig-listing-text">The seller's listing text (<code>fig-listing-text</code>)</h2>
+<p><img alt="Listing text" src="images/fig-listing-text.jpg" /></p>
+<blockquote>
+<p>库存新的机器拆机60g串口总线舵机，全金属齿轮，输出轴25T，前后滚珠轴承，机身外壳输出轴都有密封胶圈，防水型舵机，做工用料很好，舵机有3款规格，一款钢制齿轮，一款铜齿轮，还有一款半铜半钢齿轮，2款铜输出齿轮款转动轴约180度限位，钢齿轮款转动轴360度无限位，现在这批基本都是铜花键轴输出款了，拆机舵机线上面的红色插头很多掉了。舵机是串口通讯的，目前有驱动通讯协议资料，舵机供电电压5V，需要资料可以联系店主。舵机重约60克。</p>
+</blockquote>
+<p><strong>Translation</strong>: <em>Stock-new, machine-disassembled 60 g serial bus servo. All-metal gears, output shaft 25T, ball bearings front and rear,
+rubber sealing rings on the body and the output shaft — a waterproof servo, very good workmanship and materials. The servo comes in
+<strong>3 versions</strong>: one with steel gears, one with brass gears and one half brass / half steel. The <strong>two brass-output versions rotate about
+180° (limit)</strong>, the <strong>steel version rotates 360° with no limit</strong>. This batch is now basically all brass-spline versions. The red plugs on the
+wires of the disassembled servos have mostly fallen off. The servo communicates serially; <strong>protocol/driver documents exist</strong>; the servo's
+<strong>supply voltage is 5 V</strong>; contact the shop owner if you need the documents. The servo weighs about 60 g.</em></p>
+<h2 id="ch12-figures">Figures</h2>
+<table>
+<thead>
+<tr>
+<th>Figure</th>
+<th>Original captions → translation</th>
+<th>What it tells us</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="" src="images/fig-wire-colours.jpg" /> <strong>fig-wire-colours</strong></td>
+<td>黑色负极 红色正极 白色TX 黄色RX → <em>black negative · red positive · white TX · yellow RX</em></td>
+<td>the pinout; TX/RX are separate wires (<a href="#ch02">02</a>)</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-gears-brass-steel.jpg" /> <strong>fig-gears-brass-steel</strong></td>
+<td>金属齿轮 输出轴25T花键前后滚珠轴承 → <em>metal gears; output shaft 25T spline, front and rear ball bearings</em></td>
+<td>brass train (left, golden) and steel train (right, silver, with yellow grease)</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-limit-pin-variants.jpg" /> <strong>fig-limit-pin-variants</strong></td>
+<td>左边2款带限位销子 右边1款不带限位销 → <em>the 2 versions on the left have a limit pin; the 1 on the right has none</em></td>
+<td>three gear variants</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-pcb-kpower-pb120.jpg" /> <strong>fig-pcb-kpower-pb120</strong></td>
+<td>(no caption)</td>
+<td>board marking <strong>KPower PB120</strong>; two <code>9926A</code> MOSFET packages; five pads <code>R C D + −</code> (programming header 🔶); the red/black/white wires soldered to the board</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-pcb-mcu-board.jpg" /> <strong>fig-pcb-mcu-board</strong></td>
+<td>32位单片机主控 → <em>32-bit microcontroller main control</em></td>
+<td>the QFN MCU board <code>DS-P005A V1.0 2024-08</code>; a Schottky diode on the other board</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-internals-two-boards.jpg" /> <strong>fig-internals-two-boards</strong></td>
+<td>内部驱动有点区别 / 都是单片机串口 → <em>the internal driver differs a little / all are microcontroller serial</em></td>
+<td>two board versions side by side; the DC motor with red/black wires; the 4 wires leaving through the case</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-servo-overview.jpg" /> <strong>fig-servo-overview</strong></td>
+<td>防水型串口通讯总线舵机 / 重约60克 / 全金属齿轮 滚珠轴承 大扭矩串口舵机 → <em>waterproof serial-communication bus servo / about 60 g / all-metal gears, ball bearings, high-torque serial servo</em></td>
+<td>the servo with its long horn</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-spline-25t.jpg" /> <strong>fig-spline-25t</strong></td>
+<td>6mm直径花键轴 / 25T齿数 / 中间3mm螺纹 → <em>6 mm diameter spline shaft / 25 teeth / 3 mm thread in the middle</em></td>
+<td>brass output spline, M3 horn screw</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-oring-seal.jpg" /> <strong>fig-oring-seal</strong></td>
+<td>25T输出轴/机身接缝都有密封胶圈防水 → <em>the 25T output shaft and the body seam both have rubber sealing rings — waterproof</em></td>
+<td>the green O-ring in the lid; brass gear train</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-pcb-diode-tx-rx.jpg" /> <strong>fig-pcb-diode-tx-rx</strong></td>
+<td>(no caption; truncated in the source)</td>
+<td>diode <strong>D1 = SK34A</strong> next to pads silk-screened <strong>TX</strong> and <strong>RX</strong></td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-variant-labels.jpg" /> <strong>fig-variant-labels</strong></td>
+<td>舵机外面标签不同 / 大小一样随机发货 → <em>the labels on the servos differ / same size, shipped randomly</em></td>
+<td>housing variants</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-dimensions.jpg" /> <strong>fig-dimensions</strong></td>
+<td>机身厚度19.6mm / 37.5mm / 40.5mm → <em>body thickness 19.6 mm / 37.5 mm / 40.5 mm</em></td>
+<td>dimensions; label <code>W2116 V21</code> with a QR code</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-brass-vs-steel.jpg" /> <strong>fig-brass-vs-steel</strong></td>
+<td>全金属齿轮 / 铜齿款的限位约180度 / 钢齿款的无限位 → <em>all-metal gears / brass version: limit about 180° / steel version: no limit</em></td>
+<td>brass spline (left) vs steel spline (right)</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-two-variants.jpg" /> <strong>fig-two-variants</strong></td>
+<td>舵机有2款规格 / 没有要求就随机发货了 → <em>the servo has 2 versions / shipped at random if you do not specify</em></td>
+<td>steel (left) and brass (right) servos with horns</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-connector-glue.jpg" /> <strong>fig-connector-glue</strong></td>
+<td>拆机胶水固定的 / 红色插头外壳很多掉了 → <em>fixed with glue when disassembled / the red plug housings have mostly fallen off</em></td>
+<td>the red 4-pin plug, present on one servo and gone on the other</td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-labels-back.jpg" /> <strong>fig-labels-back</strong></td>
+<td>(no caption; truncated in the source)</td>
+<td>rear labels: <code>W2116 V21</code>-style and a <strong>KPOWER / kpower.com</strong> label with <code>W2440 V25</code></td>
+</tr>
+<tr>
+<td><img alt="" src="images/fig-stock-batch.jpg" /> <strong>fig-stock-batch</strong></td>
+<td>库存拆机 / 金属齿轮防水串口总线舵机 → <em>stock, machine-disassembled / metal-gear waterproof serial bus servos</em></td>
+<td>six servos from the batch, red plugs on some</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch12-the-authors-photos-and-screenshots">The author's photos and screenshots</h2>
+<table>
+<thead>
+<tr>
+<th>Image</th>
+<th>What it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="" src="images/photo-usb-ttl-adapter.jpg" /> <code>photo-usb-ttl-adapter.jpg</code></td>
+<td>the CH340 adapter used for all tests; header <code>GND RXD TXD 3V3 VCC 5V</code>, yellow jumper on 3V3/VCC, dupont wires to the servo</td>
+</tr>
+<tr>
+<td><img alt="" src="images/photo-dupont-to-servo-plug.jpg" /> <code>photo-dupont-to-servo-plug.jpg</code></td>
+<td>four dupont sockets pushed onto the servo's red plug, hot glue behind it</td>
+</tr>
+<tr>
+<td><img alt="" src="images/shot-taobao-detail.jpg" /> <code>shot-taobao-detail.jpg</code></td>
+<td>the Taobao detail page: "25T output shaft / body seam both have rubber rings — waterproof"; <strong>black negative, red positive, white TX, yellow RX</strong>; the board with TX/RX pads and <code>SK34A</code>; brass vs steel gear trains</td>
+</tr>
+<tr>
+<td><img alt="" src="images/shot-lens-translation-1.jpg" /> <code>shot-lens-translation-1.jpg</code></td>
+<td>Google Lens translation of the listing: "Internal drivers are a bit different · They are all microcontroller serial ports · Waterproof serial communication bus servo · Weighs approximately 60 grams · All metal gears · Ball shaft, ball bearing · High-torque serial servo motor"</td>
+</tr>
+<tr>
+<td><img alt="" src="images/shot-lens-translation-2.jpg" /> <code>shot-lens-translation-2.jpg</code></td>
+<td>the same with "32-bit microcontroller main control"</td>
+</tr>
+<tr>
+<td><img alt="" src="images/photo-camera-view.jpg" /> <code>photo-camera-view.jpg</code></td>
+<td>what the Astra RGB camera sees: the servo body at the bottom, the horn rising from the left</td>
+</tr>
+<tr>
+<td><img alt="" src="images/calibration-arc-overlay.jpg" /> <code>calibration-arc-overlay.jpg</code></td>
+<td>the tracked horn-tip positions (yellow), the fitted circle (green) and the two extreme angles</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch12-original-files-images-figures">Original files (<code>images/</code>) → figures</h2>
+<table>
+<thead>
+<tr>
+<th>Original</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tb_image_share_1796064450963.png</code></td>
+<td>fig-wire-colours · fig-gears-brass-steel · fig-limit-pin-variants · fig-pcb-kpower-pb120</td>
+</tr>
+<tr>
+<td><code>tb_image_share_1796064460416.png</code></td>
+<td>fig-pcb-mcu-board · fig-internals-two-boards · fig-servo-overview</td>
+</tr>
+<tr>
+<td><code>tb_image_share_1796064469325.png</code></td>
+<td>fig-spline-25t · fig-oring-seal · fig-pcb-diode-tx-rx</td>
+</tr>
+<tr>
+<td><code>tb_image_share_1796064477294.png</code></td>
+<td>fig-variant-labels · fig-dimensions · fig-brass-vs-steel</td>
+</tr>
+<tr>
+<td><code>tb_image_share_1796064484532.png</code></td>
+<td>fig-two-variants · fig-connector-glue · fig-labels-back</td>
+</tr>
+<tr>
+<td><code>tb_image_share_1796064491787.png</code></td>
+<td>fig-listing-text · fig-stock-batch</td>
+</tr>
+<tr>
+<td><code>IMG-20261201-WA0003.jpg</code>, <code>IMG-20261201-WA0004.jpg</code></td>
+<td>photo-dupont-to-servo-plug · photo-usb-ttl-adapter</td>
+</tr>
+<tr>
+<td><code>Screenshot_20261201_000704.jpg</code>, <code>…001701_Google.jpg</code>, <code>…001717_Google.jpg</code></td>
+<td>shot-taobao-detail · shot-lens-translation-1 / 2</td>
+</tr>
+</tbody>
+</table></section></body></html>

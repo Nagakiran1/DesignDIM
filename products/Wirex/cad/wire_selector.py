@@ -59,9 +59,9 @@ GROOVE_DEPTH = 8.0              # Depth of wire clips
 GROOVE_WIDTH = 2.6              # Width of wire clips
 PLATE_THICKNESS = 5.0
 
-# Vertical height scaled for MG996R:
-DRUM_HEIGHT = 68.0              # Bottom plate bottom to top plate top
-CLEARANCE_H = DRUM_HEIGHT - 2 * PLATE_THICKNESS  # 58.0 mm between plates
+# Vertical height scaled for MG996R + 7mm extra top-plate spindle drop:
+DRUM_HEIGHT = 75.0              # Bottom plate bottom to top plate top (+7mm)
+CLEARANCE_H = DRUM_HEIGHT - 2 * PLATE_THICKNESS  # 65.0 mm between plates
 WALL_THICKNESS = 7.5
 
 # Support links in the housing space (fused solidly into 7.5mm walls):
@@ -441,19 +441,19 @@ def make_base_chassis():
     cs_foot = CrossSection([poly_foot]).offset(-1.0, JoinType.Round, circular_segments=32).offset(1.0, JoinType.Round, circular_segments=32)
     foot_m = Manifold.extrude(cs_foot, MOUNT_TAB_THICKNESS)
 
-    # Concave ski-jump gusset sweeping smoothly from 42mm wall height down to 6mm foot (6.5mm thick)
+    # Concave ski-jump gusset sweeping smoothly from 66mm (right at top screw level) down to 6mm foot (7.5mm thick)
     r_g_in = PLATE_OUTER_R - 5.0
-    r_g_out = PLATE_OUTER_R + 9.5
+    r_g_out = PLATE_OUTER_R + 11.5
     poly_g = []
     N_G = 16
     for i in range(N_G + 1):
         t = i / N_G
         gx = r_g_in + (r_g_out - r_g_in) * t
-        gz = MOUNT_TAB_THICKNESS + (42.0 - MOUNT_TAB_THICKNESS) * ((1.0 - t) ** 2)
+        gz = MOUNT_TAB_THICKNESS + (66.0 - MOUNT_TAB_THICKNESS) * ((1.0 - t) ** 2)
         poly_g.append([gx, gz])
     poly_g.append([r_g_in, MOUNT_TAB_THICKNESS])
     cs_g = CrossSection([poly_g[::-1]])  # CCW winding
-    gusset_m = Manifold.extrude(cs_g, 6.5).translate([0, 0, -3.25]).rotate([90, 0, 0])
+    gusset_m = Manifold.extrude(cs_g, 7.5).translate([0, 0, -3.75]).rotate([90, 0, 0])
 
     full_single_foot = foot_m + gusset_m
     shole = cylinder(MOUNT_TAB_THICKNESS + 4.0, MOUNT_TAB_HOLE_D / 2.0, center=False, fn=32).translate([MOUNT_TAB_RADIUS, 0, -2])
@@ -503,33 +503,41 @@ def make_top_plate():
         csink = cylinder(2.5, 3.2, center=False, fn=32).translate([lx_, ly_, PLATE_THICKNESS - 2.5])
         plate = plate - hole - csink
 
-    # Servo 2 (MG996R) Low-Profile 6.0mm Screw-Holding Beams + Support Deck (no enclosing box):
-    # Centered on spline (0,0) -> s2_cx = -(40.7/2 - 10.0) = -10.35mm; 48.0mm ear pitch (X=+14.0, -34.0, Y=+-5.0).
-    # Includes a 5.0mm support deck under the rear post (-39..-25mm) and 4.0mm gear-boss dip at (0,0).
+    # Servo 2 (MG996R) Deep Drop-Through Mount (5.0mm deeper so 5mm spline protrudes 4-5mm below top_plate):
+    # s2_deck bridges the rear cutout; s2_body_clear (44.0 x 23.0mm) cuts all the way through the 5.0mm plate
+    # so the MG996R casing drops 5mm deep and ears land on 2.0mm standoffs (7.0mm total screw depth from Z=0).
     s2_cx = -(MG996_L / 2.0 - MG996_SPLINE_OFFSET)  # -10.35 mm
-    standoff_h = 6.0
-    s2_deck = box(58.0, MG996_W + 6.0, PLATE_THICKNESS, center=False).translate(
-        [-39.0, -(MG996_W + 6.0) / 2.0, 0.0]
+    standoff_h = 2.0
+    s2_deck = box(62.0, MG996_W + 10.0, PLATE_THICKNESS, center=False).translate(
+        [-42.0, -(MG996_W + 10.0) / 2.0, 0.0]
     )
-    post1 = box(8.0, MG996_W + 6.0, standoff_h, center=False).translate(
-        [12.0, -(MG996_W + 6.0) / 2.0, PLATE_THICKNESS]
+    post1 = box(8.0, MG996_W + 10.0, standoff_h, center=False).translate(
+        [12.0, -(MG996_W + 10.0) / 2.0, PLATE_THICKNESS]
     )
-    post2 = box(10.0, MG996_W + 6.0, standoff_h, center=False).translate(
-        [-40.0, -(MG996_W + 6.0) / 2.0, PLATE_THICKNESS]
+    post2 = box(10.0, MG996_W + 10.0, standoff_h, center=False).translate(
+        [-42.0, -(MG996_W + 10.0) / 2.0, PLATE_THICKNESS]
     )
-    s2_body_clear = box(44.0, MG996_W + 3.0, standoff_h + 2.0, center=False).translate(
-        [-32.0, -(MG996_W + 3.0) / 2.0, PLATE_THICKNESS]
+    s2_body_clear = box(44.5, MG996_W + 3.0, PLATE_THICKNESS + standoff_h + 3.0, center=False).translate(
+        [-32.25, -(MG996_W + 3.0) / 2.0, -0.5]
     )
-    spline_bore = cylinder(PLATE_THICKNESS + 4.0, 7.0, center=False, fn=48).translate([0, 0, -2.0])
-    gear_dip = cylinder(4.2, 7.5, center=False, fn=48).translate([0, 0, PLATE_THICKNESS - 4.0])
+    # Sloped tapered center ear-rib pockets on BOTH sides (wide 4.5mm x 2.5mm deep at body edge -> 2.0mm x 0.8mm at 1mm past screws)
+    z_top = PLATE_THICKNESS + standoff_h + 0.5
+    rib_slot_rear = (
+        box(0.5, 4.5, 3.0, center=False).translate([-32.5, -2.25, z_top - 3.0]) +
+        box(0.5, 2.0, 1.3, center=False).translate([-37.0, -1.0, z_top - 1.3])
+    ).hull()
+    rib_slot_front = (
+        box(0.5, 4.5, 3.0, center=False).translate([12.0, -2.25, z_top - 3.0]) +
+        box(0.5, 2.0, 1.3, center=False).translate([16.5, -1.0, z_top - 1.3])
+    ).hull()
 
     s2_holes = None
     for xp in [14.0, -34.0]:
         for yo in [-5.0, 5.0]:
-            sh = cylinder(standoff_h + 4.0, 1.15, center=False, fn=32).translate([xp, yo, PLATE_THICKNESS - 2.0])
+            sh = cylinder(PLATE_THICKNESS + standoff_h + 1.0, 1.15, center=False, fn=32).translate([xp, yo, 0.5])
             s2_holes = sh if s2_holes is None else s2_holes + sh
 
-    plate = (plate + s2_deck + post1 + post2) - s2_body_clear - spline_bore - gear_dip - s2_holes
+    plate = (plate + s2_deck + post1 + post2) - s2_body_clear - rib_slot_rear - rib_slot_front - s2_holes
 
     return plate.translate([0, 0, DRUM_HEIGHT - PLATE_THICKNESS])
 

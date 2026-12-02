@@ -9,7 +9,7 @@ const char *password = "admin123";
 
 // Point to your laptop/host running Mosquitto broker (update if your IP
 // changes)
-const char *mqtt_server = "192.168.0.240";
+const char *mqtt_server = "192.168.0.111";
 const int mqtt_port = 1883;
 
 // Unique Device ID for Wirex
@@ -191,4 +191,20 @@ void loop() {
     reconnect();
   }
   client.loop();
+
+  if (Serial.available()) {
+    String cmd = Serial.readStringUntil('\n');
+    cmd.trim();
+    if (cmd.startsWith("s1=")) {
+      angle_s1 = clampAngle(cmd.substring(3).toInt());
+      writeServo(SERVO_1_PIN, angle_s1);
+      Serial.printf("Serial -> Servo 1: %d deg\n", angle_s1);
+      publish_status();
+    } else if (cmd.startsWith("s2=")) {
+      angle_s2 = clampAngle(cmd.substring(3).toInt());
+      writeServo(SERVO_2_PIN, angle_s2);
+      Serial.printf("Serial -> Servo 2: %d deg\n", angle_s2);
+      publish_status();
+    }
+  }
 }

@@ -64,6 +64,83 @@ function ServoCard({ id, title, subtitle, pinLabel, angle, pending, failed, conn
   );
 }
 
+function ContinuousServoCard({ id, title, subtitle, pinLabel, angle, pending, failed, connected, onSetAngle, onJog }) {
+  const speedPct = angle === 90 ? 0 : Math.round((Math.abs(angle - 90) / 90) * 100);
+  const directionLabel =
+    angle === 90 ? 'STOP (90°)' : angle < 90 ? `REV ${speedPct}% (${angle}°)` : `FWD ${speedPct}% (${angle}°)`;
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div>
+          <h2>{title}</h2>
+          <small style={{ color: '#9aa5b1' }}>{subtitle}</small>
+        </div>
+        <span className="pin-badge">{pinLabel}</span>
+      </div>
+
+      <div className="angle-readout" style={{ fontSize: '2.1rem' }}>
+        {directionLabel}
+      </div>
+
+      <div className="step-row">
+        <button className="btn btn-neg" disabled={!connected || pending} onClick={() => onJog(id, 0, 800)}>
+          ◀ Rev 0.8s
+        </button>
+        <button className="btn btn-neg" disabled={!connected || pending} onClick={() => onJog(id, 0, 300)}>
+          ◀ Rev 0.3s
+        </button>
+        <button className="btn" disabled={!connected} onClick={() => onSetAngle(id, 90, true)}>
+          ■ STOP
+        </button>
+        <button className="btn btn-pos" disabled={!connected || pending} onClick={() => onJog(id, 180, 300)}>
+          Fwd 0.3s ▶
+        </button>
+        <button className="btn btn-pos" disabled={!connected || pending} onClick={() => onJog(id, 180, 800)}>
+          Fwd 0.8s ▶
+        </button>
+      </div>
+
+      <div className="slider-row">
+        <span>Rev</span>
+        <input
+          type="range"
+          min={0}
+          max={180}
+          value={angle}
+          disabled={!connected || pending}
+          onChange={(e) => onSetAngle(id, Number(e.target.value))}
+        />
+        <span>Fwd</span>
+      </div>
+
+      <div className="preset-row">
+        <button className="btn btn-neg" disabled={!connected || pending} onClick={() => onSetAngle(id, 0)}>
+          Full Rev
+        </button>
+        <button className="btn btn-neg" disabled={!connected || pending} onClick={() => onSetAngle(id, 70)}>
+          Slow Rev
+        </button>
+        <button className="btn" disabled={!connected} onClick={() => onSetAngle(id, 90, true)}>
+          STOP (90°)
+        </button>
+        <button className="btn btn-pos" disabled={!connected || pending} onClick={() => onSetAngle(id, 110)}>
+          Slow Fwd
+        </button>
+        <button className="btn btn-pos" disabled={!connected || pending} onClick={() => onSetAngle(id, 180)}>
+          Full Fwd
+        </button>
+      </div>
+
+      {failed && (
+        <div className="error-text">
+          No confirmation from ESP32-C3 (check Wi-Fi / Mosquitto / FastAPI).
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [angles, setAngles] = useState({ servo_1: 90, servo_2: 90 });
   const [pending, setPending] = useState({ servo_1: false, servo_2: false });
@@ -119,8 +196,8 @@ export default function App() {
     };
   }, []);
 
-  const sendCommand = (servoKey, payload) => {
-    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN || pending[servoKey]) {
+  const sendCommand = (servoKey, payload, force = false) => {
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN || (!force && pending[servoKey])) {
       return;
     }
 
@@ -144,23 +221,31 @@ export default function App() {
     sendCommand(servoKey, { [`${servoKey}_delta`]: delta });
   };
 
-  const handleSetAngle = (servoKey, targetAngle) => {
+  const handleSetAngle = (servoKey, targetAngle, force = false) => {
     const clamped = Math.max(0, Math.min(180, targetAngle));
-    sendCommand(servoKey, { [servoKey]: clamped });
+    sendCommand(servoKey, { [servoKey]: clamped }, force);
+  };
+
+  const handleJog = (servoKey, targetAngle, durationMs) => {
+    const clamped = Math.max(0, Math.min(180, targetAngle));
+    sendCommand(servoKey, { [servoKey]: clamped }, true);
+    setTimeout(() => {
+      sendCommand(servoKey, { [servoKey]: 90 }, true);
+    }, durationMs);
   };
 
   return (
     <div className="container">
       <h1>Wirex Servo Control</h1>
       <div className={`status ${connected ? 'connected' : 'disconnected'}`}>
-        {connected ? 'Connected to FastAPI Gateway (ws://localhost:8000/ws)' : 'Disconnected - Reconnecting...'}
+        {connected ? 'Connected to FastAPI Gateway (ws://localhost:8001/ws)' : 'Disconnected - Reconnecting...'}
       </div>
 
       <div className="grid">
         <ServoCard
           id="servo_1"
-          title="Servo 1 — Linear Pusher"
-          subtitle="MG996R Pinion Drive (0°–180°)"
+          title="Servo 1 — Carriage Rotation"
+          subtitle="MG996R 180° Positional (0°–180°)"
           pinLabel="ESP32-C3 GPIO 4"
           angle={angles.servo_1}
           pending={pending.servo_1}
@@ -170,17 +255,17 @@ export default function App() {
           onSetAngle={handleSetAngle}
         />
 
-        <ServoCard
+        <ContinuousServoCard
           id="servo_2"
-          title="Servo 2 — Turret Selector"
-          subtitle="SG90 / MG90S Rotation (0°–180°)"
+          title="Servo 2 — Push Rack (360°)"
+          subtitle="MG996R 360° Continuous (90° = STOP)"
           pinLabel="ESP32-C3 GPIO 5"
           angle={angles.servo_2}
           pending={pending.servo_2}
           failed={failed.servo_2}
           connected={connected}
-          onStep={handleStep}
           onSetAngle={handleSetAngle}
+          onJog={handleJog}
         />
       </div>
     </div>
