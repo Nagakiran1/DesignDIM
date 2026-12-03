@@ -1,0 +1,25 @@
+# FarmServer Configuration
+
+wifi:
+  ssid: "FrequencyFiesta_2G"
+  subnet: "192.168.0.0/24"
+
+raspberry_pis:
+  farm_server:
+    hostname: "naga"
+    host: "192.168.0.187"
+    mac: "2c:cf:67:ef:36:36"
+    username: "naga"
+    password: "Acer123"
+    ssh_command: "ssh naga@192.168.0.187"
+    tailscale_subnet_route: "192.168.0.0/24"
+
+  secondary_pi:
+    hostname: "raspberrypi"
+    host: "raspberrypi.local"
+    ip: "192.168.0.222"
+    usb_ip: "10.55.0.1"
+    username: "pi"
+    password: "Acer@123"
+    ssh_command: "ssh pi@raspberrypi.local"
+

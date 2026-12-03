@@ -154,7 +154,7 @@ export default function App() {
     const connect = () => {
       if (isConnecting) return;
       isConnecting = true;
-      const ws = new WebSocket('ws://localhost:8001/ws');
+      const ws = new WebSocket('ws://localhost:8010/ws');
 
       ws.onopen = () => {
         setConnected(true);
@@ -238,7 +238,7 @@ export default function App() {
     <div className="container">
       <h1>Wirex Servo Control</h1>
       <div className={`status ${connected ? 'connected' : 'disconnected'}`}>
-        {connected ? 'Connected to FastAPI Gateway (ws://localhost:8001/ws)' : 'Disconnected - Reconnecting...'}
+        {connected ? 'Connected to FastAPI Gateway (ws://localhost:8010/ws)' : 'Disconnected - Reconnecting...'}
       </div>
 
       <div className="grid">

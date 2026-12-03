@@ -8,11 +8,11 @@ Track your Raspberry Pi and ESP relay circuits here as you add them one by one.
 - **Raspberry Pi Local IP:** `192.168.1.10`
 - **Raspberry Pi Tailscale IP:** `100.x.y.z`
 
-## ESP Relay Circuits
+## ESP Nodes (RAS Crab Farming)
 
-| # | Device Name | Local IP | MAC Address | Relays / Appliances | Status |
+| # | Device Name | Local IP | Role / Firmware | Relays / Actuators / Sensors | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `ESP_Relay_1` | `192.168.1.50` | `AA:BB:CC:DD:EE:01` | Relay 1: Borewell Pump | Pending |
-| 2 | `ESP_Relay_2` | `192.168.1.51` | `AA:BB:CC:DD:EE:02` | Relay 1: Field Valve 1 | Pending |
-| 3 | | | | | |
+| 1 | `filter_esp` | `192.168.1.50` | Tasmota (HTTP / Tasmotrol) | CH1: UV Light 1, CH2: UV Light 2, CH3: Aerator, CH4: Submersible Motor, CH5: Light 1, CH6: Light 2, CH7: Drum Cleaning, CH8: Submersible Motor 2 | Pending |
+| 2 | `flush_esp` | `192.168.1.51` | ESP32 (Tasmota / Custom) | MG996R Servo + Feedback Servo (Box Water Flushing) | Pending |
+| 3 | `sensor_esp` | `192.168.1.52` | ESP32 (Tasmota / Custom) | pH, EC, NH₃ Sensors + Cleaning Servo | Pending |
 

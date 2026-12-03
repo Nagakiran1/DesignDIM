@@ -102,9 +102,9 @@ PINION_HEIGHT = 8.0
 PINION_TEETH = 34               # Module 1.25
 RACK_WIDTH = 8.0
 RACK_HEIGHT = 9.0
-RACK_LENGTH = 145.0             # Extended toothed bar (+50mm tapered neck = 195mm total for 10+ cm push past R=68.4mm)
-PUSHER_HEAD_W = 4.0             # Pointed 4.0mm tip width (clears 5.50-5.95mm groove pitch)
-PUSHER_HEAD_H = 4.0             # Pointed 4.0mm tip height
+RACK_LENGTH = 195.0             # Extended +5cm toothed bar (+50mm tapered neck = 245mm total)
+PUSHER_HEAD_W = 6.5             # 6.5mm tip width (catches wire with +/- angular tolerance)
+PUSHER_HEAD_H = 6.5             # 6.5mm tip height
 PUSHER_HEAD_L = 50.0            # 50mm (5cm) tapered triangle neck from rack to tip
 
 PIVOT_SHAFT_D = 4.2             # 4mm steel pivot shaft
@@ -768,7 +768,7 @@ def make_pusher_rack():
     )
     neck = (base_slice + tip_slice).hull()
 
-    wire_cradle = cylinder(PUSHER_HEAD_H + 4.0, 1.5, center=True, fn=32).translate(
+    wire_cradle = cylinder(PUSHER_HEAD_H + 4.0, 2.85, center=True, fn=48).translate(
         [x_tip, -3.1, 0]
     )
     return (bar + neck) - wire_cradle
