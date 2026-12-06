@@ -1,89 +1,61 @@
-# Wirex: 25-Channel Wire Selector & Heavy-Duty Linear Pusher (with Heavy-Duty Mounting Base)
+# Wirex — 21-Switch Dual-Servo Groove & Push-Rack Controller
 
-A robust, 3D-printable 25-channel wire selector and heavy-duty linear pusher powered by an **MG996R standard metal-gear servo** with a **direct 34-tooth module-1.25 pinion** ($D = 42.5\text{ mm}$, $R_p = 21.25\text{ mm}$) delivering a **$6.68\text{ cm}$ linear stroke ($5.14\text{ cm}$ push beyond the housing rim)** from a standard **$180^\circ$ servo rotation**, with **$5.2\text{ kgf} \approx 51\text{ N}$** of linear thrust.
-
-![Wirex Assembly Preview](images/assembly_preview.png)
-
-## Architecture Overview
-
-1. **Heavy-Duty Monolithic Base Mounting Feet (Outside Boundary)**:
-   - 4 reinforced external mounting feet located at $R = 74.0\text{ mm}$ directly integrated into the rigid $50^\circ$ side walls:
-     - Left Wall: $138.0^\circ$ and $174.0^\circ$.
-     - Right Wall: $316.0^\circ$ and $352.0^\circ$.
-   - **Screw Holes**: Each foot features a precision **$\mathbf{4.5\text{ mm}}$ through-hole** for M4 bolts or screws, with an **$\mathbf{8.5\text{ mm}}$ counterbore recess ($2.8\text{ mm}$ deep)** so M4 socket head cap screws (DIN 912) sit completely flush.
-   - **Curved Fillets & Concave Ski-Jump Gussets**: Continuous tangential blend fillets and sweeping concave gusset ribs ($24\text{ mm}$ tall, $4\text{ mm}$ thick) seamlessly tie each foot directly into the $5.5\text{ mm}$ thick vertical walls with zero sharp rectangular corners.
-   - **Zero Hanging/Disconnected Parts**: 100% single watertight manifold body (`base_chassis.stl` has exactly 1 connected body, 0 non-manifold edges).
-   - **100% Open Rear Clearance**: Sits along the side walls, leaving the entire $130^\circ$ rear swing sector ($180^\circ \to 310^\circ$) completely unobstructed for the central turret and rack tail.
-
-2. **Option 1 Direct 180° Involute Pinion Drive**:
-   - **$42.5\text{ mm}$ Pitch Diameter Pinion ($R_p = 21.25\text{ mm}$, 34 teeth, Module 1.25)** mounted directly to the MG996R output spline. Features true standard ISO 20° pressure-angle involute teeth with tapered flanks and dedendum root fillets.
-   - Converts standard $180^\circ$ ($\pi\text{ rad}$) rotation into **$66.76\text{ mm}$ ($\approx 6.68\text{ cm}$)** of linear travel.
-   - Pushes the selected wire **$5.14\text{ cm}$ beyond the outer rim** ($R = 109.8\text{ mm}$ extended tip).
-   - Delivers over **$5.2\text{ kgf}$ ($51\text{ N}$)** of linear thrust with conjugate rolling meshing.
-   - The MG996R is nested lengthwise parallel to the rack, keeping the maximum rotating radius of the servo under $37.3\text{ mm}$ and the pinion under $42.5\text{ mm}$—maintaining over **$10.4\text{ mm}$ of safety clearance** to the housing side walls at all times.
-
-3. **Monolithic Flush Base Chassis (`base_chassis.stl`)**:
-   - Integrates the bottom plate, two $50^\circ$ curved upright side walls ($130^\circ \to 180^\circ$ and $310^\circ \to 360^\circ$) with bullnose rounded termination ends, two structural support link pillars ($155^\circ$ and $335^\circ$), and the 4 external counterbored mounting feet into **one single solid printed part**.
-   - **100% Flat Bottom ($Z = 0$)**: No under-mount servo protrusion; bolts directly flush to any wall, board, or tabletop with zero gap!
-   - **Curved Wire Grooves & Bullet-Nose Pointers**: 25 captive guide pockets feature tangent circular bullet-nose pointers ($R = 0.8\text{ mm}$) and revolved circular bullnose entry lips ($R = 1.4\text{ mm}$) to minimize wire friction and eliminate snagging during pull/push operations.
-   - Rear $130^\circ$ sector ($180^\circ \to 310^\circ$) has smooth tangent S-curve transitions and is **100% open**, providing completely unobstructed clearance for the central turret and rack tail swing.
-
-4. **Screw-Down Top Plate with Top-Mounted Servo 2 (`top_plate.stl`)**:
-   - Features matching curved wire clips with circular entry lips and fastens down rigidly with 6x M3 screws into the base uprights and pillars.
-   - **Integrated Top-Mount Bracket for Servo 2 (SG90/MG90S)**: Houses the turret rotation servo inverted on top, coaxial with the central pivot, engaging the top hub of the spindle carriage directly. Readily accessible from above for maintenance and calibration.
-
-5. **Open-Cradle Spindle Carriage (`spindle_carriage.stl`)**:
-   - Eliminates enclosed box design: features an open bay where the MG996R servo drops in freely.
-   - Features 4x M3/M4 pilot tap holes on front and rear stanchions with **100% direct line-of-sight screwdriver access**.
-   - **Through-Guide Channel with 0.4mm Running Clearance**: Full linear slide track with zero interference collision across the entire stroke range.
-   - Built-in bottom shelf, cable routing notch, radial rack guide channel, and top horn coupling socket.
-
-![Spindle Mechanism Fit](images/spindle_mechanism_fit.png)
+Wirex positions a rotating groove turret (**Servo 1**) to any of **21 discrete grooves (`#1`–`#21`)** and actuates a linear push rack (**Servo 2**) to feed/push at that groove.
 
 ---
 
-## Directory Structure
+## 1. Frozen Calibration Constants
 
-```
-Wirex/
-├── cad/
-│   └── wire_selector.py          # Unified CAD generator (manifold3d/trimesh) & multi-view visualizer
-├── stl/
-│   ├── base_chassis.stl          # Monolithic bottom plate with integrated walls, links & 4 mounting feet
-│   ├── top_plate.stl             # Screw-down top cover plate with enclosed wire clips
-│   ├── spindle_carriage.stl      # Heavy-duty central rotating turret housing the MG996R
-│   ├── pusher_rack.stl           # 125mm module-1.25 toothed rack (6.68cm stroke)
-│   ├── pinion_gear.stl           # 34-tooth module-1.25 pinion (D=42.5mm for 180° drive)
-│   └── actuator_cover.stl        # Guide retainer clip for rack
-├── docs/
-│   ├── design_spec.md            # Detailed engineering kinematics & specifications
-│   ├── assembly_guide.md         # Step-by-step assembly guide
-│   ├── bom.md                    # Bill of materials
-│   └── calibration.md            # Servo calibration & angle mapping
-├── images/
-│   ├── assembly_preview.png      # Authoritative 3-panel assembly preview render
-│   ├── mounting_and_screw_detail.png # Detailed inspection render of base mount & screw holes
-│   └── spindle_mechanism_fit.png # Dedicated 3-panel rack, pinion, and carriage fit visualizer
-└── README.md                     # Clean project overview and quick start guide
-```
+- **Base / Center Position (Switch `#11`):** `1.0°`
+- **Step Size ($\alpha$):** `6.0°`
+- **Formula for Switch `N` (`1 … 21`):**
+  $$\text{angle}(N) = 1.0^\circ + (N - 11) \times 6.0^\circ$$
+- **Full 21-Switch Table:**
+
+| Switch | Angle (`°`) | Raw Goal | Switch | Angle (`°`) | Raw Goal | Switch | Angle (`°`) | Raw Goal |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **#1** | `-59.0°` | `353` | **#8** | `-17.0°` | `592` | **#15** | `+25.0°` | `832` |
+| **#2** | `-53.0°` | `387` | **#9** | `-11.0°` | `626` | **#16** | `+31.0°` | `866` |
+| **#3** | `-47.0°` | `421` | **#10** | `-5.0°` | `660` | **#17** | `+37.0°` | `900` |
+| **#4** | `-41.0°` | `455` | **#11 (Base)** | **`+1.0°`** | **`695`** | **#18** | `+43.0°` | `934` |
+| **#5** | `-35.0°` | `489` | **#12** | `+7.0°` | `729` | **#19** | `+49.0°` | `968` |
+| **#6** | `-29.0°` | `524` | **#13** | `+13.0°` | `763` | **#20** | `+55.0°` | `1003` |
+| **#7** | `-23.0°` | `558` | **#14** | `+19.0°` | `797` | **#21** | `+61.0°` | `1037` |
 
 ---
 
-## Quick Start: Regenerating CAD & STLs
+## 2. Hardware & Pinout (ESP32-C3)
 
-To regenerate all STL models and the 3D assembly preview images:
+| Servo | Role | Protocol / Signal | ESP32-C3 Pin | Power |
+| :--- | :--- | :--- | :--- | :--- |
+| **Servo 1 — Groove Selector** | Rotates turret to Switch `#1–#21` | KPOWER 4-Wire UART (`115200` baud, `ID 1`) | **`GPIO 4`** (`RX ← White`), **`GPIO 5`** (`TX → Yellow`) | External `5.0–5.5 V` (`≥ 2 A`, `470–1000 µF` cap) |
+| **Servo 2 — Push Rack** | Pushes `0° → 180°`, waits `2 s`, retracts `0°` | MG996R 3-Wire `50 Hz` PWM (`500–2500 µs`) | **`GPIO 6`** (`PWM`) | External `5.0–5.5 V` (`≥ 3 A` total) |
 
-```bash
-python3 cad/wire_selector.py
-```
+> [!WARNING]
+> Always connect **External PSU `(-)` ↔ ESP32-C3 `GND` ↔ Servo `GND`**. Never power servos from ESP32-C3 `3.3V` or USB `5V`, and keep KPOWER supply ≤ `5.5 V` (max window `6.5 V`).
 
-### STL Mesh Validation Status
+Wiring diagram: [docs/kpower_esp32c3_wiring.jpg](docs/kpower_esp32c3_wiring.jpg)
 
-| Part File | Status | Faces | Vertices | Connected Bodies |
-| :--- | :--- | :---: | :---: | :---: |
-| `actuator_cover.stl` | **100% Watertight Manifold** | 276 | 136 | 1 |
-| `base_chassis.stl` | **100% Watertight Manifold** | 13,346 | 6,615 | 1 |
-| `pinion_gear.stl` | **100% Watertight Manifold** | 3,856 | 1,928 | 1 |
-| `pusher_rack.stl` | **100% Watertight Manifold** | 2,432 | 1,218 | 1 |
-| `spindle_carriage.stl` | **100% Watertight Manifold** | 1,096 | 542 | 1 |
-| `top_plate.stl` | **100% Watertight Manifold** | 10,356 | 5,116 | 1 |
+---
+
+## 3. Automated Sequence per Switch (`#1`–`#21`)
+
+1. Rotate **Servo 1 (KPOWER ID 1)** to `1.0° + (Switch - 11) × 6.0°`.
+2. Push **Servo 2 (MG996R, `GPIO 6`)** to **`180°`**.
+3. Wait **`2.0` seconds**.
+4. Pull **Servo 2** back to **`0°`**.
+5. Report live encoder position (`0x24`), load, voltage, and temperature.
+
+---
+
+## 4. Software & Firmware Layout
+
+- **USB FastAPI Control App (`http://localhost:8002/`):** [software/kservo_fastapi_app.py](software/kservo_fastapi_app.py)
+  - `GET /api/switches` — lists all 21 switches (`#1`–`#21`), angles, and raw targets.
+  - `POST /api/switch/{1..21}` — triggers Switch `#N` (rotate + 2s push-rack cycle).
+- **USB ESP32-C3 Firmware:** [firmware/Wirex_KServoBus_ESP32C3/Wirex_KServoBus_ESP32C3.ino](firmware/Wirex_KServoBus_ESP32C3/Wirex_KServoBus_ESP32C3.ino)
+- **Taskmatrol-Ready Wi-Fi / MQTT / HTTP 21-Switch Firmware (Preliminary):** [firmware/Wirex_21Switch_ESP32C3/Wirex_21Switch_ESP32C3.ino](firmware/Wirex_21Switch_ESP32C3/Wirex_21Switch_ESP32C3.ino)
+  - **MQTT Command (`wirex/switches/set`):** `{"switch_id": 1..21, "auto_push": true}`
+  - **MQTT Status (`wirex/switches/status`):** `{"device_id": "wirex_21switch", "active_switch": 11, "base_deg": 1.0, "alpha_deg": 6.0, "actual_deg": 1.0}`
+  - **HTTP Endpoints:** `GET /status`, `POST /switch?id=1..21`
+- **Detailed Guide:** [docs/kpower_dual_servo_guide.md](docs/kpower_dual_servo_guide.md)

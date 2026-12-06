@@ -35,7 +35,7 @@ import math
 import os
 import numpy as np
 import trimesh
-from manifold3d import Manifold, CrossSection, JoinType
+from manifold3d import Manifold, CrossSection, JoinType, Mesh
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection, Line3DCollection
 
@@ -67,7 +67,7 @@ WALL_THICKNESS = 7.5
 # Support links in the housing space (fused solidly into 7.5mm walls):
 LINK_RADIUS = 59.0
 LINK_OD = 11.0
-LINK_ID = 2.3                   # M3 self-tapping screw pilot bore
+LINK_ID = 1.6                   # M2 self-tapping screw pilot bore
 LINK_ANGLES = [150.0, 341.0]
 
 # Heavy-Duty External Base Mounting Feet:
@@ -139,6 +139,15 @@ def to_trimesh(m: Manifold) -> trimesh.Trimesh:
     verts = np.array(mesh_data.vert_properties)[:, :3]
     faces = np.array(mesh_data.tri_verts)
     return trimesh.Trimesh(vertices=verts, faces=faces)
+
+
+def load_stl_manifold(filename: str) -> Manifold:
+    stl_path = os.path.join(HERE, "esp32_c3_case", filename)
+    tm = trimesh.load_mesh(stl_path)
+    return Manifold(Mesh(
+        vert_properties=np.array(tm.vertices, dtype=np.float32),
+        tri_verts=np.array(tm.faces, dtype=np.uint32),
+    ))
 
 
 # -----------------------------------------------------------------------------
@@ -267,7 +276,7 @@ def make_inner_rim_fillet_cutter(r_inner=56.6, z_edge=5.0, r_fillet=0.8, round_t
     return Manifold.revolve(cs, circular_segments=240)
 
 
-def make_plate_base(thickness, round_top=True, round_bottom=False, round_rim_top=True, round_rim_bottom=False, r_fillet=1.2):
+def make_plate_base(thickness, round_top=True, round_bottom=False, round_rim_top=True, round_rim_bottom=False, r_fillet=1.2, wire_holes=False):
     """Base plate with:
        - Smooth circular curved fillet (R = 1.2mm) on outer rim corners (both top and underside if requested).
        - Smooth circular curved fillet (R = 0.8mm) on inside rim corners (where wires exit the grooves).
@@ -338,25 +347,35 @@ def make_plate_base(thickness, round_top=True, round_bottom=False, round_rim_top
     center_hole = cylinder(thickness + 4.0, PIVOT_SHAFT_D / 2.0, center=False, fn=64).translate([0, 0, -2.0])
     base = base - center_hole
 
-    # 25 wire grooves with top curved lips & stable straight slots
+    # 25 wire positions along 130° arc (5.4167° apart)
     slot_center_r = PLATE_OUTER_R - OUTER_LINE_THICKNESS - GROOVE_DEPTH / 2.0
-    cutter = make_stable_top_curved_groove_cutter(thickness, round_top=round_top, round_bottom=round_bottom)
-    cutters = None
-    for i in range(N_POSITIONS):
-        angle = i * ANGLE_STEP_DEG
-        c = cutter.translate([slot_center_r, 0, 0]).rotate([0, 0, angle])
-        cutters = c if cutters is None else cutters + c
+    if wire_holes:
+        # 25x Ø2.0mm vertical through-holes (r = 1.0mm) on top_plate instead of grooves
+        hole_cutter = cylinder(thickness + 2.0, 1.0, center=False, fn=32).translate([0, 0, -1.0])
+        cutters = None
+        for i in range(N_POSITIONS):
+            angle = i * ANGLE_STEP_DEG
+            c = hole_cutter.translate([slot_center_r, 0, 0]).rotate([0, 0, angle])
+            cutters = c if cutters is None else cutters + c
+        plate = base - cutters
+    else:
+        cutter = make_stable_top_curved_groove_cutter(thickness, round_top=round_top, round_bottom=round_bottom)
+        cutters = None
+        for i in range(N_POSITIONS):
+            angle = i * ANGLE_STEP_DEG
+            c = cutter.translate([slot_center_r, 0, 0]).rotate([0, 0, angle])
+            cutters = c if cutters is None else cutters + c
 
-    plate = base - cutters
+        plate = base - cutters
 
-    # Add inner rim fillet curves on top face (Base Chassis) and underside (Top Plate)
-    r_in_fillet = PLATE_OUTER_R - 1.8
-    if round_rim_top:
-        cut_in_top = make_inner_rim_fillet_cutter(r_in_fillet, thickness, 0.8, round_top=True)
-        plate = plate - cut_in_top
-    if round_rim_bottom:
-        cut_in_bot = make_inner_rim_fillet_cutter(r_in_fillet, 0.0, 0.8, round_top=False)
-        plate = plate - cut_in_bot
+        # Add inner rim fillet curves on top face (Base Chassis) and underside (Top Plate)
+        r_in_fillet = PLATE_OUTER_R - 1.8
+        if round_rim_top:
+            cut_in_top = make_inner_rim_fillet_cutter(r_in_fillet, thickness, 0.8, round_top=True)
+            plate = plate - cut_in_top
+        if round_rim_bottom:
+            cut_in_bot = make_inner_rim_fillet_cutter(r_in_fillet, 0.0, 0.8, round_top=False)
+            plate = plate - cut_in_bot
 
     return plate
 
@@ -467,7 +486,7 @@ def make_base_chassis():
 
     chassis = base + left_wall + right_wall + left_pillar + right_pillar + mounting_feet
 
-    # Cut M3 screw pilot holes into uprights and pillars
+    # Cut M3/M2 screw pilot holes into uprights and pillars
     for a in [141.0, 163.0, 329.0, 349.0]:
         hx, hy = polar(PLATE_OUTER_R - WALL_THICKNESS / 2.0, a)
         chassis = chassis - cylinder(14.0, LINK_ID / 2.0, center=False, fn=32).translate([hx, hy, DRUM_HEIGHT - PLATE_THICKNESS - 12])
@@ -475,7 +494,83 @@ def make_base_chassis():
     chassis = chassis - cylinder(14.0, LINK_ID / 2.0, center=False, fn=32).translate([lx, ly, DRUM_HEIGHT - PLATE_THICKNESS - 12])
     chassis = chassis - cylinder(14.0, LINK_ID / 2.0, center=False, fn=32).translate([rx, ry, DRUM_HEIGHT - PLATE_THICKNESS - 12])
 
+    # 4. Right-Side Beam Wire-Coil Spool Mount (339.5 deg, Z=38.0mm, face at R=76.0mm — between 327° & 352° feet)
+    #    Ø22mm mounting pad + 45° underside support rib + 3x M3 blind pilot holes (Ø2.5mm x 6.0mm deep)
+    spool_ang = 339.5
+    spool_z = 38.0
+    spool_face_r = 76.0
+    # Cylindrical pad oriented radially along +X then rotated to spool_ang
+    pad = cylinder(12.0, 11.0, center=False, fn=48).rotate([0, 90, 0]).translate([64.0, 0.0, spool_z])
+    # 45° underside print-support gusset under the pad (Z=20..38mm, R=66..76mm)
+    gusset_poly = [[66.0, spool_z - 18.0], [76.0, spool_z - 6.0], [76.0, spool_z], [66.0, spool_z]]
+    pad_gusset = Manifold.extrude(CrossSection([gusset_poly]), 14.0).translate([0, 0, -7.0]).rotate([90, 0, 0])
+    mount_solid = (pad + pad_gusset).rotate([0, 0, spool_ang])
+
+    # 3x M3 end-to-end clearance through-holes (Ø3.4mm) + flat M3 nut seats (Ø7.2mm @ R=55.5mm) for <=30mm M3 bolts
+    mount_holes = None
+    for ang_deg in [90.0, 210.0, 330.0]:
+        hy = 5.0 * math.sin(math.radians(ang_deg))
+        hz = 5.0 * math.cos(math.radians(ang_deg))
+        p_hole = cylinder(26.0, 1.7, center=False, fn=32).rotate([0, 90, 0]).translate([52.0, hy, spool_z + hz])
+        nut_seat = cylinder(10.5, 3.6, center=False, fn=32).rotate([0, 90, 0]).translate([45.0, hy, spool_z + hz])
+        mount_holes = (p_hole + nut_seat) if mount_holes is None else (mount_holes + p_hole + nut_seat)
+    mount_holes = mount_holes.rotate([0, 0, spool_ang])
+
+    chassis = (chassis + mount_solid) - mount_holes
+
     return chassis
+
+
+def make_rear_coil_spool():
+    """Screw-On Rear Wire-Coil Spool (`rear_coil_spool.stl`):
+       Mounts behind base_chassis (Z=0..-8mm) at (X=0.0, Y=32.0):
+       - 3.0mm plastic support plate (Ø44.0mm) with 5 radial support beams & 10 radial wire-lock line grooves.
+       - 5.0mm tall center core (Ø20.0mm) creating a 5.0mm rotation/winding space against the back of base_chassis.
+       - 3x M3 countersunk screw holes (R=5.0mm @ 90°, 210°, 330°) + 2x zip-tie pass-through channels.
+       Exported flat on Z=0 for support-free 3D printing (Z=0..3mm support, Z=3..8mm core).
+    """
+    outer_r = 22.0
+    ring_inner_r = 14.5
+    core_r = 10.0
+    support_h = 3.0
+    space_h = 5.0
+
+    # 1. Outer 3.0mm grooved ring (R=14.5..22.0mm) + center hub (R=0..10.0mm)
+    outer_ring = cylinder(support_h, outer_r, center=False, fn=64) - cylinder(support_h + 2.0, ring_inner_r, center=False, fn=64).translate([0, 0, -1.0])
+    center_hub = cylinder(support_h, core_r, center=False, fn=48)
+
+    # 2. 5 radial support beams (4.5mm wide x 3.0mm thick) connecting center hub to outer ring
+    beams = None
+    for k in range(5):
+        ang_b = 18.0 + k * 72.0
+        b = box(16.0, 4.5, support_h, center=False).translate([2.0, -2.25, 0.0]).rotate([0, 0, ang_b])
+        beams = b if beams is None else beams + b
+
+    # 3. 5.0mm tall winding core (Z=3.0..8.0mm) creating 5mm space between 3mm support & chassis back
+    core = cylinder(space_h, core_r, center=False, fn=48).translate([0, 0, support_h])
+    spool = outer_ring + center_hub + beams + core
+
+    # 4. 10 radial wire-lock line grooves around the 3mm outer ring perimeter (2.4mm wide x 6.5mm deep)
+    cuts = None
+    for k in range(10):
+        ang_k = k * 36.0
+        slot_k = box(7.0, 2.4, support_h + 2.0, center=True).translate([19.2, 0.0, support_h / 2.0]).rotate([0, 0, ang_k])
+        cuts = slot_k if cuts is None else cuts + slot_k
+
+    # 5. 2x zip-tie pass-through channels (3.2mm wide x 2.5mm deep) across outer edge of 5mm core (0° & 180°)
+    for ang_t in [0.0, 180.0]:
+        tx, ty = polar(core_r - 1.0, ang_t)
+        tie_slot = box(3.5, 3.2, space_h + 2.0, center=True).translate([tx, ty, support_h + space_h / 2.0])
+        cuts = cuts + tie_slot
+
+    # 6. 3x M3 screw clearance holes (Ø3.4mm) + deep head pockets (Ø6.0mm x 4.5mm deep at Z=0 for 30mm M3 bolts)
+    for ang_deg in [90.0, 210.0, 330.0]:
+        hx, hy = polar(5.0, ang_deg)
+        thru = cylinder(support_h + space_h + 2.0, 1.7, center=False, fn=32).translate([hx, hy, -1.0])
+        cbore = cylinder(5.5, 3.0, center=False, fn=32).translate([hx, hy, -1.0])
+        cuts = cuts + thru + cbore
+
+    return spool - cuts
 
 
 def make_top_plate():
@@ -483,24 +578,24 @@ def make_top_plate():
        AND houses Servo 2 (SG90 / MG90S turret rotation drive) on top.
        Features matching underside curved groove profile AND smooth curved outer rim corners on both top and bottom (R = 1.2mm).
     """
-    plate = make_plate_base(PLATE_THICKNESS, round_top=False, round_bottom=True, round_rim_top=True, round_rim_bottom=True)
+    plate = make_plate_base(PLATE_THICKNESS, round_top=False, round_bottom=True, round_rim_top=True, round_rim_bottom=True, wire_holes=True)
 
     # Upper pivot bearing pocket on underside (624 bearing: 10mm OD x 4mm deep)
     recess = cylinder(4.0, PIVOT_BEARING_OD / 2.0, center=False, fn=64).translate([0, 0, 0])
     plate = plate - recess
 
-    # Countersunk M3 screw holes matching side walls and pillars
+    # Countersunk M2 screw holes matching side walls and pillars (Ø2.4mm clearance, Ø4.4mm head pocket)
     for a in [141.0, 163.0, 329.0, 349.0]:
         hx, hy = polar(PLATE_OUTER_R - WALL_THICKNESS / 2.0, a)
-        hole = cylinder(PLATE_THICKNESS + 4, 1.6, center=False, fn=32).translate([hx, hy, -2])
-        csink = cylinder(2.5, 3.2, center=False, fn=32).translate([hx, hy, PLATE_THICKNESS - 2.5])
+        hole = cylinder(PLATE_THICKNESS + 4, 1.2, center=False, fn=32).translate([hx, hy, -2])
+        csink = cylinder(2.0, 2.2, center=False, fn=32).translate([hx, hy, PLATE_THICKNESS - 2.0])
         plate = plate - hole - csink
 
     lx, ly = polar(LINK_RADIUS, LINK_ANGLES[0])
     rx, ry = polar(LINK_RADIUS, LINK_ANGLES[1])
     for lx_, ly_ in [(lx, ly), (rx, ry)]:
-        hole = cylinder(PLATE_THICKNESS + 4, 1.6, center=False, fn=32).translate([lx_, ly_, -2])
-        csink = cylinder(2.5, 3.2, center=False, fn=32).translate([lx_, ly_, PLATE_THICKNESS - 2.5])
+        hole = cylinder(PLATE_THICKNESS + 4, 1.2, center=False, fn=32).translate([lx_, ly_, -2])
+        csink = cylinder(2.0, 2.2, center=False, fn=32).translate([lx_, ly_, PLATE_THICKNESS - 2.0])
         plate = plate - hole - csink
 
     # Servo 2 (MG996R) Deep Drop-Through Mount (5.0mm deeper so 5mm spline protrudes 4-5mm below top_plate):
@@ -539,17 +634,54 @@ def make_top_plate():
 
     plate = (plate + s2_deck + post1 + post2) - s2_body_clear - rib_slot_rear - rib_slot_front - s2_holes
 
+    # Embedded ESP32-C3 Super Mini Base in bottom-right sector (X=+22.0..+47.7, Y=-15.0..+7.2, USB-C facing +X)
+    # clubbed directly above Female DC Bay (X=+28.0..+47.7, Y=-27.5..-15.0)
+    esp_base = (load_stl_manifold("ESP32-C3 Super Mini - Base.stl")
+                .rotate([0, 0, -90])
+                .translate([24.1, 5.1, PLATE_THICKNESS + 0.1]))
+
+    dc_block = box(19.7, 12.0, 5.4, center=False).translate([28.0, -26.5, PLATE_THICKNESS - 1.1])
+    dc_barrel = cylinder(21.0, 6.0, center=True, fn=48).rotate([0, 90, 0]).translate([38.5, -20.75, PLATE_THICKNESS + 3.2])
+    dc_snap_open = box(20.0, 10.5, 4.0, center=False).translate([28.5, -26.0, PLATE_THICKNESS + 2.5])
+    dc_wire_pass = box(7.0, 5.0, 5.0, center=False).translate([31.0, -17.0, PLATE_THICKNESS + 0.2])
+    dc_cradle = dc_block - dc_barrel - dc_snap_open - dc_wire_pass
+
+    plate = plate + esp_base + dc_cradle
+
+    # Thin wire-retention spikes beside ESP32-C3 housing (Ø1.8mm x 6.0mm tall, ~2.4mm gap to ESP wall at Y=7.2)
+    single_spike = cylinder(6.0, 0.9, center=False, fn=20).translate([0, 0, PLATE_THICKNESS])
+    spikes = None
+    for sx in [24.0, 30.0, 36.0, 42.0, 48.0]:
+        p = single_spike.translate([sx, 10.5, 0.0])
+        spikes = p if spikes is None else spikes + p
+    plate = plate + spikes
+
     return plate.translate([0, 0, DRUM_HEIGHT - PLATE_THICKNESS])
 
 
+def make_esp32_c3_lid():
+    """Unified Cap Lid covering BOTH the ESP32-C3 Super Mini (pin slots + LED window) and clubbed DC Power Bay."""
+    lid = load_stl_manifold("ESP32-C3 Super Mini - Lid - 2 holes.stl")
+    pin_slot_l = box(2.8, 19.0, 8.0, center=False).translate([0.0, 1.5, -1.0])
+    pin_slot_r = box(2.8, 19.0, 8.0, center=False).translate([15.2, 1.5, -1.0])
+    led_window = box(7.0, 4.0, 8.0, center=False).translate([5.5, 15.5, -1.0])
+    esp_lid = (lid - pin_slot_l - pin_slot_r - led_window).rotate([0, 0, -90])
+    # Rotate -90 deg puts ESP32 lid at X=-2.1..+23.6, Y=-20.1..+2.1; fuse 19.7x13.1mm DC hood below at Y=-32.6..-19.5
+    dc_hood_outer = box(19.7, 13.1, 5.4, center=False).translate([3.9, -32.6, 0.0])
+    dc_hood_inner = box(17.0, 10.2, 4.2, center=False).translate([5.2, -31.2, -0.2])
+    dc_front_port = cylinder(6.0, 6.0, center=True, fn=48).rotate([0, 90, 0]).translate([23.0, -26.35, 0.5])
+    dc_hood = dc_hood_outer - dc_hood_inner - dc_front_port
+    return esp_lid + dc_hood
+
+
 def make_spindle_bushing():
-    """Precision 3D Printable Spindle Bushing / Bearing Adapter (9.8mm OD x 4.4mm ID x 4.8mm H).
-       Fits into the Base Chassis 10.0mm pivot pocket with 0.4mm diametral running clearance
-       around the 3.9mm-4.0mm Spindle Carriage lower pivot pin for smooth, bind-free rotation.
+    """Precision 3D Printable Spindle Bushing / Bearing Adapter (9.8mm OD x 4.4mm ID x 7.3mm H).
+       Fits into the Base Chassis 10.0mm pivot pocket with a 3.3mm raised flange (+2.5mm lift)
+       to keep Spindle Carriage cleanly elevated above Base Chassis with zero friction.
     """
     outer = cylinder(4.0, 4.90, center=False, fn=64)  # 9.8mm OD for clean fit into 10.0mm pocket
-    bore = cylinder(10.0, 2.20, center=True, fn=64)   # 4.4mm ID for 0.4-0.5mm free-running clearance
-    flange = cylinder(0.8, 6.0, center=False, fn=64).translate([0, 0, 4.0])  # 12mm OD top retaining flange
+    bore = cylinder(16.0, 2.20, center=True, fn=64)   # 4.4mm ID for 0.4-0.5mm free-running clearance
+    flange = cylinder(3.3, 6.0, center=False, fn=64).translate([0, 0, 4.0])  # 12mm OD x 3.3mm (+2.5mm) lift flange
     return (outer + flange) - bore
 
 
@@ -823,6 +955,7 @@ def build_all():
         "pusher_rack": make_pusher_rack(),
         "actuator_cover": make_actuator_cover(),
         "spindle_bushing": make_spindle_bushing(),
+        "rear_coil_spool": make_rear_coil_spool(),
     }
 
     for name, manifold in parts.items():

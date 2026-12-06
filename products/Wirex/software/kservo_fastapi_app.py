@@ -13,7 +13,8 @@ import uvicorn
 
 POS_MID = 689
 DEG_PER_UNIT = 0.1754
-DEFAULT_STEP_DEG = 5.4
+DEFAULT_BASE_DEG = 1.0
+DEFAULT_STEP_DEG = 6.0
 MIN_STEP_IDX = -10
 MAX_STEP_IDX = 10
 
@@ -24,9 +25,11 @@ ser: Optional[serial.Serial] = None
 serial_port_name: Optional[str] = None
 
 state = {
+    "base_deg": DEFAULT_BASE_DEG,
     "step_size_deg": DEFAULT_STEP_DEG,
     "step_index": 0,
-    "kpower_target_deg": 0.0,
+    "groove_number": 11,
+    "kpower_target_deg": DEFAULT_BASE_DEG,
     "kpower_actual_deg": None,
     "kpower_pos": None,
     "kpower_goal": None,
@@ -34,7 +37,7 @@ state = {
     "kpower_voltage": None,
     "kpower_temp_c": None,
     "kpower_torque": None,
-    "pwm_value": 90,
+    "pwm_value": 0,
     "last_log": "",
     "step_history": [],
     "metrics": {
@@ -132,7 +135,7 @@ def recompute_metrics() -> None:
     }
 
 
-def record_step(step_idx: int, expected_deg: float, raw_goal: int) -> dict:
+def record_step(step_idx: int, expected_deg: float, raw_goal: int, pushed: bool = False) -> dict:
     res = refresh_kpower_status()
     actual_deg = res.get("kpower_actual_deg")
     actual_pos = res.get("kpower_pos")
@@ -140,6 +143,7 @@ def record_step(step_idx: int, expected_deg: float, raw_goal: int) -> dict:
         err = round(float(expected_deg) - float(actual_deg), 4)
         entry = {
             "seq": len(state["step_history"]) + 1,
+            "groove": step_idx + 11,
             "step_index": step_idx,
             "expected_deg": round(float(expected_deg), 4),
             "actual_deg": round(float(actual_deg), 4),
@@ -147,6 +151,7 @@ def record_step(step_idx: int, expected_deg: float, raw_goal: int) -> dict:
             "abs_error_deg": round(abs(err), 4),
             "raw_goal": raw_goal,
             "raw_pos": actual_pos,
+            "pushed": pushed,
         }
         state["step_history"].append(entry)
         recompute_metrics()
@@ -158,14 +163,26 @@ def deg_to_raw(deg: float) -> int:
     return max(100, min(1279, raw))
 
 
-def move_to_step_index(idx: int) -> dict:
+def run_push_rack_cycle(hold_sec: float = 2.0) -> None:
+    # Push Servo 2 (MG996R on GPIO 6) to max 180 deg, wait hold_sec, pull back to 0 deg
+    state["pwm_value"] = 180
+    send_serial_cmd("pwm 180", wait_s=0.25)
+    time.sleep(hold_sec)
+    state["pwm_value"] = 0
+    send_serial_cmd("pwm 0", wait_s=0.25)
+
+
+def move_to_step_index(idx: int, auto_push: bool = False, hold_sec: float = 2.0) -> dict:
     clamped_idx = max(MIN_STEP_IDX, min(MAX_STEP_IDX, int(idx)))
-    target_deg = round(clamped_idx * float(state["step_size_deg"]), 4)
+    target_deg = round(float(state["base_deg"]) + clamped_idx * float(state["step_size_deg"]), 4)
     state["step_index"] = clamped_idx
+    state["groove_number"] = clamped_idx + 11
     state["kpower_target_deg"] = target_deg
     raw_pos = deg_to_raw(target_deg)
     send_serial_cmd(f"move 1 {raw_pos}", wait_s=2.0)
-    return record_step(clamped_idx, target_deg, raw_pos)
+    if auto_push:
+        run_push_rack_cycle(hold_sec=hold_sec)
+    return record_step(clamped_idx, target_deg, raw_pos, pushed=auto_push)
 
 
 class AngleReq(BaseModel):
@@ -174,10 +191,25 @@ class AngleReq(BaseModel):
 
 class StepIndexReq(BaseModel):
     step_index: int = Field(..., ge=MIN_STEP_IDX, le=MAX_STEP_IDX)
+    auto_push: bool = False
+    hold_sec: float = Field(2.0, ge=0.2, le=10.0)
+
+
+class GrooveCycleReq(BaseModel):
+    groove_number: int = Field(..., ge=1, le=21)
+    auto_push: bool = True
+    hold_sec: float = Field(2.0, ge=0.2, le=10.0)
 
 
 class StepDeltaReq(BaseModel):
     delta_steps: int = Field(..., ge=-20, le=20)
+    auto_push: bool = False
+    hold_sec: float = Field(2.0, ge=0.2, le=10.0)
+
+
+class StepConfigReq(BaseModel):
+    base_deg: float = Field(..., ge=-50.0, le=50.0)
+    step_size_deg: float = Field(..., gt=0.1, le=20.0)
 
 
 class StepSizeReq(BaseModel):
@@ -188,9 +220,8 @@ class PwmReq(BaseModel):
     value: int = Field(..., ge=0, le=180)
 
 
-class JogReq(BaseModel):
-    value: int = Field(..., ge=0, le=180)
-    duration_ms: int = Field(300, ge=50, le=5000)
+class PushCycleReq(BaseModel):
+    hold_sec: float = Field(2.0, ge=0.2, le=10.0)
 
 
 @app.on_event("startup")
@@ -198,10 +229,11 @@ def on_startup():
     try:
         res = refresh_kpower_status()
         if res.get("kpower_actual_deg") is not None:
-            idx = round(float(res["kpower_actual_deg"]) / float(state["step_size_deg"]))
+            idx = round((float(res["kpower_actual_deg"]) - float(state["base_deg"])) / float(state["step_size_deg"]))
             idx = max(MIN_STEP_IDX, min(MAX_STEP_IDX, idx))
             state["step_index"] = idx
-            state["kpower_target_deg"] = round(idx * float(state["step_size_deg"]), 4)
+            state["groove_number"] = idx + 11
+            state["kpower_target_deg"] = round(float(state["base_deg"]) + idx * float(state["step_size_deg"]), 4)
     except Exception:
         pass
 
@@ -214,10 +246,45 @@ def api_status():
         raise HTTPException(status_code=503, detail=str(e))
 
 
+@app.get("/api/switches")
+def api_switches():
+    switches = []
+    for g in range(1, 22):
+        idx = g - 11
+        deg = round(float(state["base_deg"]) + idx * float(state["step_size_deg"]), 4)
+        switches.append({
+            "switch_id": g,
+            "name": f"Groove {g}",
+            "angle_deg": deg,
+            "raw_pos": deg_to_raw(deg),
+            "active": state["groove_number"] == g,
+        })
+    return {"base_deg": state["base_deg"], "alpha_deg": state["step_size_deg"], "switches": switches}
+
+
+@app.post("/api/switch/{switch_id}")
+def api_trigger_switch(switch_id: int, auto_push: bool = True, hold_sec: float = 2.0):
+    if switch_id < 1 or switch_id > 21:
+        raise HTTPException(status_code=400, detail="switch_id must be between 1 and 21")
+    try:
+        return move_to_step_index(switch_id - 11, auto_push=auto_push, hold_sec=hold_sec)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@app.post("/api/kpower/groove_cycle")
+def api_kpower_groove_cycle(req: GrooveCycleReq):
+    try:
+        idx = int(req.groove_number) - 11
+        return move_to_step_index(idx, auto_push=req.auto_push, hold_sec=req.hold_sec)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
 @app.post("/api/kpower/step_index")
 def api_kpower_step_index(req: StepIndexReq):
     try:
-        return move_to_step_index(req.step_index)
+        return move_to_step_index(req.step_index, auto_push=req.auto_push, hold_sec=req.hold_sec)
     except Exception as e:
         raise HTTPException(status_code=503, detail=str(e))
 
@@ -225,7 +292,11 @@ def api_kpower_step_index(req: StepIndexReq):
 @app.post("/api/kpower/step_delta")
 def api_kpower_step_delta(req: StepDeltaReq):
     try:
-        return move_to_step_index(int(state["step_index"]) + int(req.delta_steps))
+        return move_to_step_index(
+            int(state["step_index"]) + int(req.delta_steps),
+            auto_push=req.auto_push,
+            hold_sec=req.hold_sec,
+        )
     except Exception as e:
         raise HTTPException(status_code=503, detail=str(e))
 
@@ -237,10 +308,18 @@ def api_kpower_clear_history():
     return {**state, "port": serial_port_name}
 
 
+@app.post("/api/kpower/step_config")
+def api_kpower_step_config(req: StepConfigReq):
+    state["base_deg"] = round(float(req.base_deg), 4)
+    state["step_size_deg"] = round(float(req.step_size_deg), 4)
+    state["kpower_target_deg"] = round(state["base_deg"] + int(state["step_index"]) * state["step_size_deg"], 4)
+    return {**state, "port": serial_port_name}
+
+
 @app.post("/api/kpower/step_size")
 def api_kpower_step_size(req: StepSizeReq):
     state["step_size_deg"] = round(float(req.step_size_deg), 4)
-    state["kpower_target_deg"] = round(int(state["step_index"]) * state["step_size_deg"], 4)
+    state["kpower_target_deg"] = round(float(state["base_deg"]) + int(state["step_index"]) * state["step_size_deg"], 4)
     return {**state, "port": serial_port_name}
 
 
@@ -249,11 +328,12 @@ def api_kpower_move(req: AngleReq):
     try:
         target = max(-103.0, min(103.0, float(req.angle_deg)))
         state["kpower_target_deg"] = round(target, 4)
-        idx = max(MIN_STEP_IDX, min(MAX_STEP_IDX, round(target / float(state["step_size_deg"]))))
+        idx = max(MIN_STEP_IDX, min(MAX_STEP_IDX, round((target - float(state["base_deg"])) / float(state["step_size_deg"]))))
         state["step_index"] = idx
+        state["groove_number"] = idx + 11
         raw_pos = deg_to_raw(state["kpower_target_deg"])
         send_serial_cmd(f"move 1 {raw_pos}", wait_s=2.2)
-        return record_step(idx, state["kpower_target_deg"], raw_pos)
+        return record_step(idx, state["kpower_target_deg"], raw_pos, pushed=False)
     except Exception as e:
         raise HTTPException(status_code=503, detail=str(e))
 
@@ -278,15 +358,10 @@ def api_pwm(req: PwmReq):
         raise HTTPException(status_code=503, detail=str(e))
 
 
-@app.post("/api/pwm/jog")
-def api_pwm_jog(req: JogReq):
+@app.post("/api/pwm/push_cycle")
+def api_pwm_push_cycle(req: PushCycleReq):
     try:
-        val = max(0, min(180, int(req.value)))
-        state["pwm_value"] = val
-        send_serial_cmd(f"pwm {val}", wait_s=0.25)
-        time.sleep(req.duration_ms / 1000.0)
-        state["pwm_value"] = 90
-        send_serial_cmd("pwm 90", wait_s=0.25)
+        run_push_rack_cycle(hold_sec=req.hold_sec)
         return {**state, "port": serial_port_name}
     except Exception as e:
         raise HTTPException(status_code=503, detail=str(e))
@@ -302,16 +377,16 @@ HTML_PAGE = """<!doctype html>
     :root { color-scheme: dark; --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f1f5f9; --muted: #94a3b8; --blue: #3b82f6; --green: #22c55e; --red: #ef4444; --amber: #f59e0b; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
-    .wrap { max-width: 1120px; margin: 0 auto; }
+    .wrap { max-width: 1140px; margin: 0 auto; }
     h1 { margin: 0 0 6px; font-size: 1.55rem; }
     .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 18px; }
-    .grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
-    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
     .head { display: flex; justify-content: space-between; align-items: start; gap: 8px; margin-bottom: 12px; }
-    .head h2 { margin: 0; font-size: 1.15rem; }
+    .head h2 { margin: 0; font-size: 1.12rem; }
     .badge { font-size: 0.75rem; background: #0f172a; border: 1px solid var(--border); padding: 4px 8px; border-radius: 999px; color: #cbd5e1; white-space: nowrap; }
-    .readout { font-size: 1.9rem; font-weight: 700; margin: 6px 0; font-variant-numeric: tabular-nums; }
+    .readout { font-size: 1.85rem; font-weight: 700; margin: 6px 0; font-variant-numeric: tabular-nums; }
     .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; font-size: 0.82rem; color: var(--muted); }
     .meta div { background: #0f172a; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); }
     .meta b { color: var(--text); display: block; font-size: 0.95rem; }
@@ -325,12 +400,13 @@ HTML_PAGE = """<!doctype html>
     .btn-pos { background: #14532d; border-color: #16a34a; }
     .btn-neg { background: #7f1d1d; border-color: #dc2626; }
     .btn-primary { background: #1d4ed8; border-color: #3b82f6; }
-    .btn-step { background: #78350f; border-color: var(--amber); font-size: 0.95rem; padding: 10px 14px; }
+    .btn-step { background: #78350f; border-color: var(--amber); font-size: 0.92rem; padding: 10px 13px; }
     .step-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 10px 0 12px; }
     @media (max-width: 600px) { .step-grid { grid-template-columns: repeat(4, 1fr); } }
-    .groove-btn { padding: 7px 4px; font-size: 0.76rem; line-height: 1.25; text-align: center; }
+    .groove-btn { padding: 8px 4px; font-size: 0.78rem; line-height: 1.25; text-align: center; }
     .groove-btn.active { background: #1d4ed8; border-color: #60a5fa; box-shadow: 0 0 0 1px #60a5fa; }
-    input[type=number] { background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 105px; font-size: 0.92rem; }
+    input[type=number] { background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 96px; font-size: 0.92rem; }
+    .banner { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 10px; font-size: 0.83rem; color: #93c5fd; margin-bottom: 10px; }
     .table-wrap { max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: #020617; margin-top: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
     th, td { padding: 6px 8px; border-bottom: 1px solid #1e293b; text-align: left; }
@@ -344,75 +420,93 @@ HTML_PAGE = """<!doctype html>
     <div class="sub" id="conn">Connecting to FastAPI...</div>
 
     <div class="grid">
-      <!-- KPOWER Serial Servo -->
+      <!-- Servo 1: KPOWER Serial Servo -->
       <div class="card">
         <div class="head">
           <div>
-            <h2>KPOWER Serial Servo (ID 1) — Absolute Step Grid</h2>
-            <small style="color:var(--muted)">20 fixed steps (−54° to +54° at 5.4°/step) — live error tracking</small>
+            <h2>Servo 1 — Rotating Groove Selector (KPOWER ID 1)</h2>
+            <small id="kp-formula" style="color:var(--muted)">Formula: 1° + (Groove − 11) × 6° (21 Grooves)</small>
           </div>
           <span class="badge">GPIO 4 RX / GPIO 5 TX</span>
         </div>
 
-        <div class="readout" id="kp-angle">Step 0 · 0.0°</div>
+        <div class="readout" id="kp-angle">Groove 11 · 1.0°</div>
         <div class="meta">
-          <div>Expected Target<b id="kp-target">0.0°</b></div>
+          <div>Expected Target<b id="kp-target">1.000°</b></div>
           <div>Actual Feedback<b id="kp-pos">--</b></div>
           <div>Load / V / °C<b id="kp-health">--</b></div>
         </div>
 
+        <div class="row" style="background:#0f172a;padding:8px 10px;border-radius:10px;border:1px solid var(--border);">
+          <label style="font-size:0.82rem;color:var(--muted)">Base (°):</label>
+          <input type="number" id="base-input" step="0.1" min="-50" max="50" value="1" oninput="previewStepConfig()" onchange="applyStepConfig()" style="width:76px" />
+          <label style="font-size:0.82rem;color:var(--muted)">Alpha (α °):</label>
+          <input type="number" id="alpha-input" step="0.001" min="0.1" max="20" value="6" oninput="previewStepConfig()" onchange="applyStepConfig()" style="width:82px" />
+          <button onclick="setAlphaPreset(5.4)">5.4°</button>
+          <button onclick="setAlphaPreset(5.6)">5.6°</button>
+          <button onclick="setAlphaPreset(5.9)">5.9°</button>
+          <button onclick="setAlphaPreset(6)">6° (Frozen)</button>
+          <button class="btn-primary" onclick="applyStepConfig()">Apply</button>
+        </div>
+
+        <div class="row" style="background:#0f172a;padding:8px 10px;border-radius:10px;border:1px solid var(--border);">
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.85rem;cursor:pointer;">
+            <input type="checkbox" id="auto-push" checked />
+            Auto-actuate Servo 2 Push Rack (0° → 180° → wait 2s → 0°) on groove click
+          </label>
+        </div>
+
+        <div class="banner" id="cycle-status" style="display:none;"></div>
+
         <div class="row">
-          <button class="btn-step" onclick="stepDelta(-1)">◀ Prev Step (−5.4°)</button>
-          <button class="btn-primary" onclick="goStep(0)">0° Home (Step 0)</button>
-          <button class="btn-step" onclick="stepDelta(1)">Next Step (+5.4°) ▶</button>
+          <button class="btn-step" id="btn-prev" onclick="stepDelta(-1)">◀ Prev Groove (−6°)</button>
+          <button class="btn-primary" id="btn-home" onclick="goGroove(11)">Groove 11 · Base 1°</button>
+          <button class="btn-step" id="btn-next" onclick="stepDelta(1)">Next Groove (+6°) ▶</button>
         </div>
 
         <div class="step-grid" id="step-grid"></div>
 
         <div class="row">
-          <input type="number" id="kp-input" step="0.1" min="-103" max="103" value="0" />
+          <input type="number" id="kp-input" step="0.1" min="-103" max="103" value="1" />
           <button class="btn-primary" onclick="moveKPowerInput()">Move Custom Angle</button>
           <button onclick="refreshStatus()">Refresh Feedback</button>
           <button onclick="releaseKPower()">Release Torque</button>
         </div>
       </div>
 
-      <!-- MG996R 360 PWM Servo -->
+      <!-- Servo 2: MG996R Push Rack -->
       <div class="card">
         <div class="head">
           <div>
-            <h2>MG996R (GPIO 6 — 0° to 360° / 45° Steps)</h2>
-            <small style="color:var(--muted)">Maps 0°–360° across full 500–2500 µs PWM (45° per step)</small>
+            <h2>Servo 2 — Push Rack Actuator (MG996R 180°)</h2>
+            <small style="color:var(--muted)">0° = Retracted Home · 180° = Max Push (50 Hz PWM)</small>
           </div>
           <span class="badge">GPIO 6 PWM</span>
         </div>
 
-        <div class="readout" id="pwm-val">180° (1500 µs)</div>
+        <div class="readout" id="pwm-val">0° (Retracted)</div>
 
         <div class="row">
-          <button onclick="setDeg360(0)">0°</button>
-          <button onclick="setDeg360(45)">45°</button>
-          <button onclick="setDeg360(90)">90°</button>
-          <button onclick="setDeg360(135)">135°</button>
-          <button class="btn-primary" onclick="setDeg360(180)">180°</button>
-          <button onclick="setDeg360(225)">225°</button>
-          <button onclick="setDeg360(270)">270°</button>
-          <button onclick="setDeg360(315)">315°</button>
-          <button onclick="setDeg360(360)">360°</button>
+          <button class="btn-pos" onclick="runPushCycle()" style="width:100%;padding:12px;font-size:0.95rem;">
+            ▶ Run Push Rack Cycle (0° → 180° → Wait 2s → 0°)
+          </button>
         </div>
 
         <div class="row">
-          <input type="number" id="deg360-input" min="0" max="360" step="1" value="180" />
-          <button class="btn-primary" onclick="setDeg360Input()">Move 0°–360°</button>
-          <button onclick="setDeg360(180)">■ Center / Stop (1500 µs)</button>
+          <button class="btn-neg" onclick="setPwm(0)">0° (Pull Back / Home)</button>
+          <button onclick="setPwm(90)">90° (Mid)</button>
+          <button class="btn-pos" onclick="setPwm(180)">180° (Max Push)</button>
         </div>
 
         <div class="row">
-          <button class="btn-neg" onclick="jogPwm(0, 800)">◀ Rev 0.8s</button>
-          <button class="btn-pos" onclick="jogPwm(180, 800)">Fwd 0.8s ▶</button>
-          <input type="number" id="jog-ms" min="50" max="5000" step="50" value="1000" />
-          <button class="btn-neg" onclick="jogCustom(0)">◀ Rev (ms)</button>
-          <button class="btn-pos" onclick="jogCustom(180)">Fwd (ms) ▶</button>
+          <input type="number" id="pwm-input" min="0" max="180" value="0" />
+          <button class="btn-primary" onclick="setPwmInput()">Set Servo 2 Angle (0°–180°)</button>
+        </div>
+
+        <div style="margin-top:14px;padding:10px;border-radius:10px;background:#0f172a;border:1px solid var(--border);font-size:0.82rem;color:var(--muted);line-height:1.45;">
+          <b style="color:var(--text);display:block;margin-bottom:4px;">2-Servo Sequence Info:</b>
+          • <b>Servo 1 (KPOWER ID 1, GPIO 4/5):</b> Closed-loop UART bus servo with live encoder feedback (`0x24`). Positions Groove <b>1–21</b>.<br>
+          • <b>Servo 2 (MG996R, GPIO 6):</b> 180° PWM push-rack actuator. Pushes to <b>180°</b>, holds <b>2.0 s</b>, and retracts to <b>0°</b>.
         </div>
       </div>
     </div>
@@ -439,15 +533,16 @@ HTML_PAGE = """<!doctype html>
           <thead>
             <tr>
               <th>#</th>
-              <th>Step</th>
+              <th>Groove</th>
               <th>Expected</th>
               <th>Actual</th>
               <th>Deviation (Exp − Act)</th>
               <th>Raw (Goal / Pos)</th>
+              <th>Push Rack</th>
             </tr>
           </thead>
           <tbody id="hist-body">
-            <tr><td colspan="6" style="color:var(--muted)">Actuate any step above to record live error &amp; average correction...</td></tr>
+            <tr><td colspan="7" style="color:var(--muted)">Click any Groove (1–21) above to rotate and actuate the push rack...</td></tr>
           </tbody>
         </table>
       </div>
@@ -457,30 +552,87 @@ HTML_PAGE = """<!doctype html>
   </div>
 
   <script>
-    function renderGrid(activeIdx, stepSize) {
+    let currentGroove = 11;
+    let busy = false;
+
+    function updateDirectionLabels(baseDeg, stepSize) {
+      document.getElementById('kp-formula').textContent = `Formula: ${baseDeg}° + (Groove − 11) × ${stepSize}° (21 Grooves: 1 to 21)`;
+      document.getElementById('btn-prev').textContent = `◀ Prev Groove (−${stepSize}°)`;
+      document.getElementById('btn-home').textContent = `Groove 11 · Base ${baseDeg}°`;
+      document.getElementById('btn-next').textContent = `Next Groove (+${stepSize}°) ▶`;
+    }
+
+    function renderGrid(activeGroove, baseDeg, stepSize) {
       const grid = document.getElementById('step-grid');
       grid.innerHTML = '';
-      for (let i = -10; i <= 10; i++) {
-        const deg = (i * stepSize).toFixed(1);
+      for (let g = 1; g <= 21; g++) {
+        const idx = g - 11;
+        const deg = (baseDeg + idx * stepSize).toFixed(2);
         const btn = document.createElement('button');
-        btn.className = 'groove-btn' + (i === activeIdx ? ' active' : '');
-        btn.innerHTML = `<b>#${i >= 0 ? '+' + i : i}</b><br>${deg}°`;
-        btn.onclick = () => goStep(i);
+        btn.className = 'groove-btn' + (g === activeGroove ? ' active' : '');
+        btn.disabled = busy;
+        btn.innerHTML = `<b>#${g}</b><br>${deg}°`;
+        btn.onclick = () => goGroove(g);
         grid.appendChild(btn);
       }
     }
 
+    function setBusy(isBusy, msg = '') {
+      busy = isBusy;
+      const banner = document.getElementById('cycle-status');
+      if (isBusy && msg) {
+        banner.style.display = 'block';
+        banner.textContent = msg;
+      } else {
+        banner.style.display = 'none';
+      }
+      document.querySelectorAll('button').forEach(b => { b.disabled = isBusy; });
+    }
+
+    function previewStepConfig() {
+      const b = Number(document.getElementById('base-input').value);
+      const a = Number(document.getElementById('alpha-input').value);
+      if (!isNaN(b) && !isNaN(a) && a > 0) {
+        updateDirectionLabels(b, a);
+        renderGrid(currentGroove, b, a);
+      }
+    }
+
+    function applyStepConfig() {
+      const b = Number(document.getElementById('base-input').value);
+      const a = Number(document.getElementById('alpha-input').value);
+      if (!isNaN(b) && !isNaN(a) && a > 0) {
+        callApi('/api/kpower/step_config', 'POST', { base_deg: b, step_size_deg: a }).catch(e => alert(e.message));
+      }
+    }
+
+    function setAlphaPreset(val) {
+      document.getElementById('alpha-input').value = val;
+      previewStepConfig();
+      applyStepConfig();
+    }
+
     function render(data) {
-      const stepSize = Number(data.step_size_deg ?? 5.4);
+      const baseDeg = Number(data.base_deg ?? 1.0);
+      const stepSize = Number(data.step_size_deg ?? 6.0);
       const idx = Number(data.step_index ?? 0);
+      const groove = Number(data.groove_number ?? (idx + 11));
+      currentGroove = groove;
+
+      const baseEl = document.getElementById('base-input');
+      const alphaEl = document.getElementById('alpha-input');
+      if (document.activeElement !== baseEl) baseEl.value = baseDeg;
+      if (document.activeElement !== alphaEl) alphaEl.value = stepSize;
+
       const actual = data.kpower_actual_deg !== null ? `${data.kpower_actual_deg.toFixed(1)}°` : '--°';
-      document.getElementById('conn').textContent = `Connected on ${data.port || 'ESP32-C3'} | Step Size: ${stepSize}° | Torque: ${data.kpower_torque || '--'}`;
-      document.getElementById('kp-angle').textContent = `Step ${idx >= 0 ? '+' + idx : idx} · ${actual}`;
-      document.getElementById('kp-target').textContent = `${Number(data.kpower_target_deg ?? 0).toFixed(2)}°`;
+      document.getElementById('conn').textContent = `Connected on ${data.port || 'ESP32-C3'} | Base: ${baseDeg}° | α = ${stepSize}° | Torque: ${data.kpower_torque || '--'}`;
+      document.getElementById('kp-angle').textContent = `Groove ${groove} · ${actual}`;
+      document.getElementById('kp-target').textContent = `${Number(data.kpower_target_deg ?? baseDeg).toFixed(3)}°`;
       document.getElementById('kp-pos').textContent = data.kpower_pos !== null ? `${actual} (pos ${data.kpower_pos})` : '--';
       document.getElementById('kp-health').textContent = data.kpower_voltage !== null ? `${data.kpower_load} / ${data.kpower_voltage}V / ${data.kpower_temp_c}°C` : '--';
 
-      renderGrid(idx, stepSize);
+      updateDirectionLabels(baseDeg, stepSize);
+      renderGrid(groove, baseDeg, stepSize);
 
       const m = data.metrics || {};
       document.getElementById('m-count').textContent = m.count ?? 0;
@@ -492,51 +644,61 @@ HTML_PAGE = """<!doctype html>
       const hist = data.step_history || [];
       const tbody = document.getElementById('hist-body');
       if (hist.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">Actuate any step above to record live error &amp; average correction...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">Click any Groove (1–21) above to rotate and actuate the push rack...</td></tr>';
       } else {
         tbody.innerHTML = hist.slice().reverse().map(h => {
           const sign = h.error_deg >= 0 ? '+' : '';
           return `<tr>
             <td>${h.seq}</td>
-            <td>#${h.step_index >= 0 ? '+' + h.step_index : h.step_index}</td>
+            <td><b>#${h.groove ?? (h.step_index + 11)}</b></td>
             <td>${h.expected_deg.toFixed(2)}°</td>
             <td>${h.actual_deg.toFixed(1)}°</td>
             <td><b>${sign}${h.error_deg.toFixed(2)}°</b></td>
             <td>${h.raw_goal} / ${h.raw_pos}</td>
+            <td>${h.pushed ? '0°→180° (2s)→0°' : 'Rotate only'}</td>
           </tr>`;
         }).join('');
       }
 
-      const pv = Number(data.pwm_value ?? 90);
-      const deg360 = Math.round(pv * 2);
-      const pulseUs = Math.round(500 + (pv * 2000) / 180);
-      document.getElementById('pwm-val').textContent = `${deg360}° (${pulseUs} µs)`;
+      const pv = Number(data.pwm_value ?? 0);
+      document.getElementById('pwm-val').textContent = pv === 0 ? '0° (Retracted)' : (pv === 180 ? '180° (Max Push)' : `${pv}°`);
       document.getElementById('log').textContent = data.last_log || 'Ready';
     }
 
-    async function callApi(path, method = 'GET', body = null) {
-      const opts = { method, headers: { 'Content-Type': 'application/json' } };
-      if (body) opts.body = JSON.stringify(body);
-      const res = await fetch(path, opts);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || 'API error');
-      render(data);
+    async function callApi(path, method = 'GET', body = null, busyMsg = '') {
+      if (busyMsg) setBusy(true, busyMsg);
+      try {
+        const opts = { method, headers: { 'Content-Type': 'application/json' } };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(path, opts);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'API error');
+        render(data);
+      } finally {
+        if (busyMsg) setBusy(false);
+      }
     }
 
     function refreshStatus() { callApi('/api/status').catch(e => alert(e.message)); }
-    function goStep(idx) { callApi('/api/kpower/step_index', 'POST', { step_index: idx }).catch(e => alert(e.message)); }
-    function stepDelta(delta) { callApi('/api/kpower/step_delta', 'POST', { delta_steps: delta }).catch(e => alert(e.message)); }
+    function goGroove(grooveNum) {
+      const autoPush = document.getElementById('auto-push').checked;
+      const msg = autoPush
+        ? `Rotating Servo 1 to Groove #${grooveNum} → Pushing Servo 2 to 180° (2s) → Pulling back to 0°...`
+        : `Rotating Servo 1 to Groove #${grooveNum}...`;
+      callApi('/api/kpower/groove_cycle', 'POST', { groove_number: grooveNum, auto_push: autoPush, hold_sec: 2.0 }, msg).catch(e => alert(e.message));
+    }
+    function stepDelta(delta) {
+      const nextG = Math.max(1, Math.min(21, currentGroove + delta));
+      goGroove(nextG);
+    }
     function clearHistory() { callApi('/api/kpower/clear_history', 'POST').catch(e => alert(e.message)); }
     function moveKPowerInput() { callApi('/api/kpower/move', 'POST', { angle_deg: Number(document.getElementById('kp-input').value) }).catch(e => alert(e.message)); }
     function releaseKPower() { callApi('/api/kpower/release', 'POST').catch(e => alert(e.message)); }
     function setPwm(val) { callApi('/api/pwm', 'POST', { value: val }).catch(e => alert(e.message)); }
-    function setDeg360(deg) {
-      const clamped = Math.max(0, Math.min(360, Number(deg)));
-      setPwm(Math.round(clamped / 2));
+    function setPwmInput() { setPwm(Number(document.getElementById('pwm-input').value)); }
+    function runPushCycle() {
+      callApi('/api/pwm/push_cycle', 'POST', { hold_sec: 2.0 }, 'Pushing Servo 2 to 180° → Waiting 2s → Pulling back to 0°...').catch(e => alert(e.message));
     }
-    function setDeg360Input() { setDeg360(Number(document.getElementById('deg360-input').value)); }
-    function jogPwm(val, ms) { callApi('/api/pwm/jog', 'POST', { value: val, duration_ms: ms }).catch(e => alert(e.message)); }
-    function jogCustom(val) { jogPwm(val, Number(document.getElementById('jog-ms').value || 1000)); }
 
     refreshStatus();
   </script>
