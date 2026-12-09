@@ -20,3 +20,11 @@ Documentation for **`flush_esp`**, the **Recirculating Aquaculture System (RAS) 
 
 - `scripts/`: Arduino/ESP32 sketches and servo calibration scripts for `flush_esp`.
 
+
+---
+
+## 3. FarmServer Device Keys (4 × 21 Boxes)
+- **Flush Valve 1:** `ESP_FLUSH_01` (`192.168.0.61`)
+- **Flush Valve 2:** `ESP_FLUSH_02` (`192.168.0.62`)
+- **Flush Valve 3:** `ESP_FLUSH_03` (`192.168.0.63`)
+- **Flush Valve 4:** `ESP_FLUSH_04` (`192.168.0.64`)

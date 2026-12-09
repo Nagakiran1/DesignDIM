@@ -63,3 +63,10 @@ Before connecting power, confirm your USB-to-TTL converter:
 
 > **Caution:** The ESP32-CAM needs a **stable 5V supply**, while its **UART signals must use 3.3V logic**.
 
+
+---
+
+## 6. FarmServer Camera Keys
+- **Shed Camera:** `ESP_CAM_SHED` (`192.168.0.54:81/stream`)
+- **Main Door Camera:** `ESP_CAM_DOOR` (`192.168.0.55:81/stream`)
+- **Room Camera:** `ESP_CAM_ROOM` (`192.168.0.56:81/stream`)

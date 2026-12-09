@@ -41,3 +41,9 @@ Each of the 8 relays is paired with a dedicated manual rocker switch on the top 
 - **Estimated Filament (PLA)**: `~164.4 g` at 100% infill (`~110–130 g` at 15–20% infill)
 - **Generator Script**: [generate_enclosure.py](../../scripts/generate_enclosure.py)
 
+
+---
+
+## 4. FarmServer Device Keys
+- **Board 1 (Filtration & Tank):** `ESP_FILTER_01` (`192.168.0.50`)
+- **Board 2 (Freezer & Aux):** `ESP_AUX_02` (`192.168.0.53`)

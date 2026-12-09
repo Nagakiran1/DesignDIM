@@ -1,0 +1,68 @@
+{
+  "cameras": [
+    {
+      "id": "ESP_CAM_SHED",
+      "name": "Shed Camera",
+      "stream_url": "http://192.168.0.54:81/stream"
+    },
+    {
+      "id": "ESP_CAM_DOOR",
+      "name": "Main Door Camera",
+      "stream_url": "http://192.168.0.55:81/stream"
+    },
+    {
+      "id": "ESP_CAM_ROOM",
+      "name": "Room Camera",
+      "stream_url": "http://192.168.0.56:81/stream"
+    }
+  ],
+  "flush_valves": [
+    {"id": "ESP_FLUSH_01", "name": "Flush Valve 1", "ip": "192.168.0.61", "ch": 1, "boxes": 21},
+    {"id": "ESP_FLUSH_02", "name": "Flush Valve 2", "ip": "192.168.0.62", "ch": 1, "boxes": 21},
+    {"id": "ESP_FLUSH_03", "name": "Flush Valve 3", "ip": "192.168.0.63", "ch": 1, "boxes": 21},
+    {"id": "ESP_FLUSH_04", "name": "Flush Valve 4", "ip": "192.168.0.64", "ch": 1, "boxes": 21}
+  ],
+  "nodes": [
+    {
+      "id": "filter_esp",
+      "name": "Board 1 — Filtration & Tank",
+      "ip": "192.168.0.50",
+      "type": "relays",
+      "channels": [
+        {"ch": 1, "name": "UV Light 1", "icon": "☀️"},
+        {"ch": 2, "name": "UV Light 2", "icon": "☀️"},
+        {"ch": 3, "name": "Aerator", "icon": "🫧"},
+        {"ch": 4, "name": "Submersible Motor 1", "icon": "💧"},
+        {"ch": 5, "name": "Tank Light 1", "icon": "💡"},
+        {"ch": 6, "name": "Tank Light 2", "icon": "💡"},
+        {"ch": 7, "name": "Drum Cleaning", "icon": "🔄"},
+        {"ch": 8, "name": "Submersible Motor 2", "icon": "💧"}
+      ]
+    },
+    {
+      "id": "aux_esp",
+      "name": "Board 2 — Freezer & Aux Relays",
+      "ip": "192.168.0.53",
+      "type": "relays",
+      "channels": [
+        {"ch": 1, "name": "Freezer", "icon": "❄️"},
+        {"ch": 2, "name": "Backup Aerator", "icon": "🫧"},
+        {"ch": 3, "name": "Aux Pump", "icon": "💧"},
+        {"ch": 4, "name": "Work Light", "icon": "💡"},
+        {"ch": 5, "name": "Spare 5", "icon": "🔌"},
+        {"ch": 6, "name": "Spare 6", "icon": "🔌"},
+        {"ch": 7, "name": "Spare 7", "icon": "🔌"},
+        {"ch": 8, "name": "Spare 8", "icon": "🔌"}
+      ]
+    },
+    {
+      "id": "sensor_esp",
+      "name": "Sensor ESP — Water Quality",
+      "ip": "192.168.0.52",
+      "type": "sensors",
+      "channels": [
+        {"ch": 1, "name": "Cleaning Servo", "icon": "🧹"}
+      ]
+    }
+  ]
+}

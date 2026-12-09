@@ -23,3 +23,8 @@ Documentation for **`sensor-esp`**, the **Recirculating Aquaculture System (RAS)
 
 - `scripts/`: Arduino/ESP32 sketches and calibration scripts for `sensor-esp`.
 
+
+---
+
+## 3. FarmServer Device Key
+- **Water Quality & Cleaning Servo:** `ESP_SENSOR_01` (`192.168.0.52`)
