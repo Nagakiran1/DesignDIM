@@ -178,10 +178,10 @@ OUTER_L = INNER_L + 2 * WALL  # 105.8 mm
 OUTER_W = INNER_W + 2 * WALL  # 77.8 mm
 OUTER_H = FLOOR + INNER_H     # 32.4 mm
 
-# M3 hardware (sized for short M3 x 10-12mm screws)
-M3_CLEAR_R = 1.7   # 3.4 mm diameter through-hole for M3 bolt
+# M3 hardware (sized for very short M3 x 6-8mm screws + FDM hole clearance)
+M3_CLEAR_R = 1.8   # 3.6 mm diameter through-hole for smooth M3 bolt fit
 STANDOFF_R = 4.0   # 8.0 mm outer diameter standoff
-STANDOFF_H = 4.0   # 4.0 mm standoff height above floor (short M3 screw friendly)
+STANDOFF_H = 2.0   # 2.0 mm standoff height above floor (M3 x 6mm screw friendly)
 
 
 def build_back_case():

@@ -98,9 +98,10 @@ HTML_PAGE = """<!DOCTYPE html>
             <div class="card-head"><strong>📷 ${c.name}</strong><span class="badge ${stClass}">${stText}</span></div>
             <div class="tile-ch" style="margin-bottom:8px;">ID: <code>${c.id}</code></div>
             <div id="cam-slot-${c.id}" class="sensors">Stream paused (click Load to view)</div>
-            <div style="display:flex;gap:8px;margin-top:8px;">
-              <button class="refresh" onclick="startCam('${c.id}', '${c.stream_url}')">▶ Load Stream</button>
-              <button class="btn" onclick="stopCam('${c.id}')">⏹ Stop</button>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+              <button class="refresh" style="padding:6px 10px;font-size:0.8rem;" onclick="startCam('${c.id}', '${c.stream_url}')">▶ Load</button>
+              <button class="btn" style="padding:6px 10px;font-size:0.8rem;min-width:auto;" onclick="stopCam('${c.id}')">⏹ Stop</button>
+              <button class="refresh" style="background:#0ea5e9;padding:6px 10px;font-size:0.8rem;" onclick="takePhoto('${c.id}', '${c.stream_url.replace('/stream', '/capture')}')">📸 Photo</button>
             </div>
           </div>`;
         }).join('');
@@ -186,6 +187,10 @@ HTML_PAGE = """<!DOCTYPE html>
     function stopCam(id) {
       const slot = document.getElementById('cam-slot-' + id);
       if (slot) slot.innerHTML = 'Stream stopped';
+    }
+    function takePhoto(id, url) {
+      stopCam(id);
+      setTimeout(() => window.open(url + '?t=' + Date.now(), '_blank'), 300);
     }
     loadStatus();
     setInterval(loadStatus, 10000);

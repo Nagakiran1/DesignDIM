@@ -3,7 +3,7 @@
     {
       "id": "ESP_CAM_SHED",
       "name": "Shed Camera",
-      "stream_url": "http://192.168.0.54:81/stream"
+      "stream_url": "http://192.168.0.235/stream"
     },
     {
       "id": "ESP_CAM_DOOR",
