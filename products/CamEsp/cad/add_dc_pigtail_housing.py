@@ -21,11 +21,12 @@ PLUG_CLEARANCE = 0.6          # 11.6 mm inner channel width
 CHANNEL_WIDTH = PLUG_DIAMETER + PLUG_CLEARANCE  # 11.6 mm
 WALL_THICKNESS = 2.0
 
-# Existing ESP32-CAM case bounds (from esp32-camera_case.stl)
-CASE_X_MIN = -1.50
-CASE_X_MAX = 29.00
-CASE_Y_MIN = -1.50
-CASE_Y_MAX = 42.00
+# Existing ESP32-CAM case bounds (from esp32-camera_case.stl) expanded by +1.0 mm on all 4 sides
+ESP_WALL_GAP = 1.0
+CASE_X_MIN = -1.50 - ESP_WALL_GAP                               # -2.50 mm
+CASE_X_MAX = 29.00 + ESP_WALL_GAP                               # 30.00 mm
+CASE_Y_MIN = -1.50 - ESP_WALL_GAP                               # -2.50 mm
+CASE_Y_MAX = 42.00 + ESP_WALL_GAP                               # 43.00 mm
 CASE_Z_MIN = -8.00
 CASE_Z_MAX = 4.00
 
@@ -53,10 +54,11 @@ CASE_EAR_Z_MAX = -4.00                                          # 4.0 mm thick f
 M3_EAR_Y_RANGES = [(3.0, 11.0), (30.0, 38.0)]
 WALL_EAR_Y_RANGE = (16.5, 24.5)
 
-# Top ventilation slices over ESP32-CAM (clear of camera lens hole at Y=28..36)
+# Top ventilation slices over ESP32-CAM (clear of camera lens hole at Y=24.25..32.75)
 TOP_VENT_X_MIN = 5.0
 TOP_VENT_X_MAX = 22.0
 TOP_VENT_Y_RANGES = [(6.0, 8.5), (12.0, 14.5), (18.0, 20.5)]
+CAMERA_HOLE_Y_SHIFT = -4.0                                      # move camera hole 4 mm toward vents
 
 
 def read_binary_stl(path: str) -> np.ndarray:
@@ -194,6 +196,32 @@ def fan_triangulate(poly: list[np.ndarray]) -> list[np.ndarray]:
     return tris
 
 
+def expand_esp_walls(tris: np.ndarray, gap: float = ESP_WALL_GAP) -> np.ndarray:
+    """Expand the 4 ESP32-CAM perimeter walls outward by `gap` mm per side."""
+    out = tris.copy()
+    x_left = out[:, :, 0] <= 1.0
+    x_right = out[:, :, 0] >= 26.5
+    y_front = out[:, :, 1] <= 1.0
+    y_back = out[:, :, 1] >= 39.5
+    out[x_left, 0] -= gap
+    out[x_right, 0] += gap
+    out[y_front, 1] -= gap
+    out[y_back, 1] += gap
+    return out
+
+
+def shift_camera_hole(tris: np.ndarray, dy: float = CAMERA_HOLE_Y_SHIFT) -> np.ndarray:
+    """Shift the ESP32-CAM lens hole vertices along Y (negative = toward ventilation slots)."""
+    out = tris.copy()
+    mask = (
+        (out[:, :, 0] >= 9.0) & (out[:, :, 0] <= 18.5)
+        & (out[:, :, 1] >= 28.0) & (out[:, :, 1] <= 37.0)
+        & (out[:, :, 2] >= -0.05)
+    )
+    out[mask, 1] += dy
+    return out
+
+
 def cut_wire_slot_in_wall(tris: np.ndarray, x_min: float = 26.8, y0: float = 33.5, y1: float = 40.0, z_max: float = 0.0) -> np.ndarray:
     """Split right-wall triangles (X >= x_min, Z <= z_max) around [y0, y1] for wire routing."""
     kept = []
@@ -206,17 +234,17 @@ def cut_wire_slot_in_wall(tris: np.ndarray, x_min: float = 26.8, y0: float = 33.
     return np.array(kept, dtype=np.float32)
 
 
-def cut_esp_top_vents(tris: np.ndarray) -> np.ndarray:
+def cut_esp_top_vents(tris: np.ndarray, top_z: float = CASE_Z_MAX) -> np.ndarray:
     """
     Cut 3 horizontal ventilation slots in the ESP32-CAM top wall (both Z=0.0 inner ceiling
-    and Z=6.0 outer face) across X=[TOP_VENT_X_MIN, TOP_VENT_X_MAX], Y in TOP_VENT_Y_RANGES,
+    and Z=top_z outer face) across X=[TOP_VENT_X_MIN, TOP_VENT_X_MAX], Y in TOP_VENT_Y_RANGES,
     and close each slot with vertical inner walls for a watertight mesh.
     """
     current = list(tris)
     for y0, y1 in TOP_VENT_Y_RANGES:
         next_tris = []
         for tri in current:
-            is_flat_top = np.all(np.abs(tri[:, 2] - 6.0) < 0.05) or np.all(np.abs(tri[:, 2] - 0.0) < 0.05)
+            is_flat_top = np.all(np.abs(tri[:, 2] - top_z) < 0.05) or np.all(np.abs(tri[:, 2] - 0.0) < 0.05)
             if is_flat_top:
                 # Keep pieces outside [TOP_VENT_X_MIN, TOP_VENT_X_MAX] x [y0, y1]
                 poly = list(tri)
@@ -234,9 +262,9 @@ def cut_esp_top_vents(tris: np.ndarray) -> np.ndarray:
                 next_tris.append(tri)
         current = next_tris
 
-    # Add watertight vertical walls around each cut slot (Z = 0.0 .. 6.0)
+    # Add watertight vertical walls around each cut slot (Z = 0.0 .. top_z)
     x0, x1 = TOP_VENT_X_MIN, TOP_VENT_X_MAX
-    z0, z1 = 0.0, 6.0
+    z0, z1 = 0.0, top_z
     for y0, y1 in TOP_VENT_Y_RANGES:
         wall_quads = [
             ([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]),  # front inner face
@@ -312,29 +340,32 @@ def main() -> None:
     back_out = os.path.join(stl_dir, "esp32-back_plate_with_dc_plug.stl")
 
     # 1. Update main case:
-    #    - Raise outer top face (Z >= 3.9) by +2.0 mm to match DC housing height (14.0 mm)
-    #    - Cut wire pass-through slot in right wall (Y=33.5..40.0, Z<=0.0)
-    #    - Cut 3 horizontal ventilation slices through ESP32-CAM top wall (Z=0.0..6.0)
+    #    - Shift camera lens hole 4.0 mm toward ventilation slots (Y=24.25..32.75)
+    #    - Expand all 4 ESP32-CAM walls outward by +1.0 mm per side for clean PCB fit
+    #    - Keep ESP32-CAM top face at Z=4.0 (so camera lens protrudes cleanly)
+    #    - Cut wire pass-through slot in right wall (Y=34.5..41.0, Z<=0.0)
+    #    - Cut 3 horizontal ventilation slices through ESP32-CAM top wall (Z=0.0..4.0)
     #    - Add DC housing + 4 outer M3 screw/nut ears
     case_tris = read_binary_stl(case_in)
-    case_tris[case_tris[:, :, 2] >= 3.9, 2] += 2.0
-    case_tris = cut_wire_slot_in_wall(case_tris, x_min=26.8, y0=33.5, y1=40.0, z_max=0.0)
-    case_tris = cut_esp_top_vents(case_tris)
+    case_tris = shift_camera_hole(case_tris, CAMERA_HOLE_Y_SHIFT)
+    case_tris = expand_esp_walls(case_tris, ESP_WALL_GAP)
+    case_tris = cut_wire_slot_in_wall(case_tris, x_min=CASE_X_MAX - 2.2, y0=34.5, y1=41.0, z_max=0.0)
+    case_tris = cut_esp_top_vents(case_tris, top_z=CASE_Z_MAX)
     case_parts = [case_tris] + build_dc_housing_boxes() + build_mounting_ears(CASE_EAR_Z_MIN, CASE_EAR_Z_MAX, include_wall_mounts=False)
     combined_case = np.concatenate(case_parts, axis=0)
     write_binary_stl(case_out, combined_case, "ESP32-CAM Case + DC Housing + Vents + M3 Ears")
 
     # 2. Update back plate:
-    #    - Keep original back plate (preserves ESP32-CAM pin-header cutout)
-    #    - Add DC cover with wire pass-through gap (X=27.0..31.0, Y=33.5..40.0)
+    #    - Expand outer perimeter by +1.0 mm per side to match expanded case
+    #    - Add DC cover with wire pass-through gap (X=28.0..32.0, Y=34.5..41.0)
     #    - Add 4 matching outer M3 ears + 2 center wall-mount ears
-    back_tris = read_binary_stl(back_in)
+    back_tris = expand_esp_walls(read_binary_stl(back_in), ESP_WALL_GAP)
     z0, z1 = BACK_Z_MIN, BACK_Z_MAX
     back_parts = [
         back_tris,
-        make_box(27.00, HOUSING_X_MAX, -1.50, 33.50, z0, z1),
-        make_box(27.00, HOUSING_X_MAX, 40.00, 42.00, z0, z1),
-        make_box(31.00, HOUSING_X_MAX, 33.50, 40.00, z0, z1),
+        make_box(CASE_X_MAX - 2.0, HOUSING_X_MAX, HOUSING_Y_MIN, 34.50, z0, z1),
+        make_box(CASE_X_MAX - 2.0, HOUSING_X_MAX, 41.00, HOUSING_Y_MAX, z0, z1),
+        make_box(CASE_X_MAX + 2.0, HOUSING_X_MAX, 34.50, 41.00, z0, z1),
     ] + build_mounting_ears(z0, z1, include_wall_mounts=True)
     combined_back = np.concatenate(back_parts, axis=0)
     write_binary_stl(back_out, combined_back, "ESP32-CAM Back Plate + DC Cover + M3 & Wall Ears")
