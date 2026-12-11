@@ -8,12 +8,12 @@
     {
       "id": "ESP_CAM_DOOR",
       "name": "Main Door Camera",
-      "stream_url": "http://192.168.0.55:81/stream"
+      "stream_url": "http://192.168.0.156/stream"
     },
     {
       "id": "ESP_CAM_ROOM",
       "name": "Room Camera",
-      "stream_url": "http://192.168.0.56:81/stream"
+      "stream_url": "http://192.168.0.125/stream"
     }
   ],
   "flush_valves": [

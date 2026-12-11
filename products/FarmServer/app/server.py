@@ -57,7 +57,7 @@ HTML_PAGE = """<!DOCTYPE html>
     .tile-ch { font-size: 0.7rem; color: var(--muted); }
     .sensors { font-size: 0.82rem; color: #cbd5e1; margin-top: 12px; white-space: pre-wrap; background: #0b1120; padding: 10px; border-radius: 8px; border: 1px solid #263449; }
     .cam-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; max-width: 1100px; margin: 0 auto 16px; }
-    .cam-img { width: 100%; max-height: 240px; object-fit: contain; background: #0b1120; border-radius: 10px; border: 1px solid #263449; display: block; }
+    .cam-img { width: 100%; min-height: 180px; max-height: 240px; object-fit: contain; background: #0b1120; border-radius: 10px; border: 1px solid #263449; display: block; }
     .flush-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
     .flush-row { display: flex; flex-direction: column; gap: 10px; background: var(--tile); border: 1px solid #334155; border-radius: 12px; padding: 14px; min-width: 0; }
     .flush-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -182,7 +182,7 @@ HTML_PAGE = """<!DOCTYPE html>
     }
     function startCam(id, url) {
       const slot = document.getElementById('cam-slot-' + id);
-      if (slot) slot.innerHTML = `<img class="cam-img" src="${url}?t=${Date.now()}" alt="${id}" />`;
+      if (slot) slot.innerHTML = `<img class="cam-img" src="${url}" alt="${id}" />`;
     }
     function stopCam(id) {
       const slot = document.getElementById('cam-slot-' + id);
